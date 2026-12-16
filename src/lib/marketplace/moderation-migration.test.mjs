@@ -56,3 +56,18 @@ test('owners cannot reverse an item hide or closure imposed by admin moderation'
   assert.match(migration, /moderation_audit[\s\S]*?action = 'gig_paused'/);
   assert.match(migration, /moderation_audit[\s\S]*?action = 'profile_hidden'/);
 });
+
+
+test('admin moderation SQL uses complete dollar-quoted PL/pgSQL function bodies', async () => {
+  const migration = await readFile(migrationUrl, 'utf8');
+  assert.doesNotMatch(migration, /^as \$$/m);
+  assert.doesNotMatch(migration, /^\$;$/m);
+  assert.equal((migration.match(/\$\$/g) ?? []).length % 2, 0);
+});
+
+test('a later trusted admin restore releases the corresponding owner-side guard', async () => {
+  const migration = await readFile(migrationUrl, 'utf8');
+  assert.match(migration, /action = 'job_closed'[\s\S]*?action = 'job_reopened'[\s\S]*?restored\.created_at > moderation_event\.created_at/);
+  assert.match(migration, /action = 'gig_paused'[\s\S]*?action = 'gig_republished'[\s\S]*?restored\.created_at > moderation_event\.created_at/);
+  assert.match(migration, /action = 'profile_hidden'[\s\S]*?action = 'profile_published'[\s\S]*?restored\.created_at > moderation_event\.created_at/);
+});

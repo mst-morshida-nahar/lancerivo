@@ -411,17 +411,25 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if old.status = 'closed'
     and new.status = 'open'
     and not (select private.is_admin())
     and exists (
       select 1
-      from public.moderation_audit
-      where target_type = 'job'
-        and target_id = old.id
-        and action = 'job_closed'
+      from public.moderation_audit moderation_event
+      where moderation_event.target_type = 'job'
+        and moderation_event.target_id = old.id
+        and moderation_event.action = 'job_closed'
+        and not exists (
+          select 1
+          from public.moderation_audit restored
+          where restored.target_type = 'job'
+            and restored.target_id = old.id
+            and restored.action = 'job_reopened'
+            and restored.created_at > moderation_event.created_at
+        )
     ) then
     raise exception 'A job closed by admin moderation cannot be reopened by its owner'
       using errcode = 'insufficient_privilege';
@@ -429,7 +437,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 revoke all on function private.prevent_reopening_admin_moderated_job() from public, anon, authenticated;
 
@@ -443,17 +451,25 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if old.status = 'paused'
     and new.status = 'published'
     and not (select private.is_admin())
     and exists (
       select 1
-      from public.moderation_audit
-      where target_type = 'gig'
-        and target_id = old.id
-        and action = 'gig_paused'
+      from public.moderation_audit moderation_event
+      where moderation_event.target_type = 'gig'
+        and moderation_event.target_id = old.id
+        and moderation_event.action = 'gig_paused'
+        and not exists (
+          select 1
+          from public.moderation_audit restored
+          where restored.target_type = 'gig'
+            and restored.target_id = old.id
+            and restored.action = 'gig_republished'
+            and restored.created_at > moderation_event.created_at
+        )
     ) then
     raise exception 'A gig paused by admin moderation cannot be republished by its owner'
       using errcode = 'insufficient_privilege';
@@ -461,7 +477,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 revoke all on function private.prevent_republishing_admin_moderated_gig() from public, anon, authenticated;
 
@@ -475,17 +491,25 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if old.is_public = false
     and new.is_public = true
     and not (select private.is_admin())
     and exists (
       select 1
-      from public.moderation_audit
-      where target_type = 'profile'
-        and target_id = old.id
-        and action = 'profile_hidden'
+      from public.moderation_audit moderation_event
+      where moderation_event.target_type = 'profile'
+        and moderation_event.target_id = old.id
+        and moderation_event.action = 'profile_hidden'
+        and not exists (
+          select 1
+          from public.moderation_audit restored
+          where restored.target_type = 'profile'
+            and restored.target_id = old.id
+            and restored.action = 'profile_published'
+            and restored.created_at > moderation_event.created_at
+        )
     ) then
     raise exception 'A profile hidden by admin moderation cannot be republished by its owner'
       using errcode = 'insufficient_privilege';
@@ -493,7 +517,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 revoke all on function private.prevent_republishing_admin_hidden_profile() from public, anon, authenticated;
 
