@@ -135,3 +135,49 @@ export async function setJobStatusAction(formData: FormData): Promise<void> {
   revalidatePath("/jobs/" + jobId);
   redirect("/jobs/" + jobId);
 }
+
+
+export async function updateJobAction(
+  _previousState: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  const jobId = formValue(formData, "jobId");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) {
+    return { status: "error", message: "This job link is invalid." };
+  }
+
+  const validation = validateJobInput({
+    title: formValue(formData, "title"),
+    description: formValue(formData, "description"),
+    category: formValue(formData, "category"),
+    budgetType: formValue(formData, "budgetType"),
+    budgetMin: formValue(formData, "budgetMin"),
+    budgetMax: formValue(formData, "budgetMax"),
+    currency: formValue(formData, "currency"),
+    workplace: formValue(formData, "workplace"),
+  });
+  if (!validation.values) {
+    return { status: "error", message: "Please review the highlighted fields.", fieldErrors: validation.errors };
+  }
+
+  const member = await getVerifiedMember();
+  if (!member.supabase || !member.userId) {
+    return { status: "error", message: "Sign in again before editing this job." };
+  }
+
+  const { data, error } = await member.supabase
+    .from("jobs")
+    .update(validation.values)
+    .eq("id", jobId)
+    .select("id")
+    .maybeSingle();
+
+  if (error || !data) {
+    return { status: "error", message: "This job could not be updated. Only its original client can edit it." };
+  }
+
+  const jobUrl = "/jobs/" + data.id;
+  revalidatePath("/jobs");
+  revalidatePath(jobUrl);
+  redirect(jobUrl);
+}

@@ -156,3 +156,6 @@
 @media(max-width:760px){.jobs-toolbar{align-items:flex-start}.job-listing{display:grid;gap:20px;padding:21px}.job-listing-main h2{font-size:20px}.job-listing-side{justify-items:start}.job-listing-side .text-link{margin-top:2px}.job-form{padding:23px 18px}.job-form-grid{grid-template-columns:1fr;gap:16px}.job-form-wide{grid-column:auto}.job-form-actions{align-items:stretch;flex-direction:column}.job-form-actions .button{width:100%}.job-detail-grid{grid-template-columns:1fr}.job-detail-main{padding:22px 18px}.job-detail-main>h1{font-size:40px}.job-detail-sidebar{position:static}.job-budget-panel{padding:23px}.proposal-fields-grid{grid-template-columns:1fr}.proposal-review-heading{align-items:flex-start;flex-direction:column}.proposal-decision-actions{display:grid;grid-template-columns:1fr 1fr}.proposal-decision-actions form:last-child{grid-column:1/-1}.proposal-decision-actions .button{width:100%}}
 .dashboard-actions{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
 @media(max-width:760px){.dashboard-actions{width:100%}.dashboard-actions>*{flex:1}.dashboard-actions form button{width:100%}}
+
+.job-owner-actions{display:flex;align-items:center;gap:17px;flex-wrap:wrap}.job-edit-back{margin-top:24px}
+@media(max-width:760px){.job-owner-actions{align-items:flex-start;flex-direction:column;gap:9px}.job-edit-back{margin-top:18px}}

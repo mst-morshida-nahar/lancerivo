@@ -57,7 +57,7 @@ export default async function JobDetailPage({ params, searchParams }: JobDetailP
           <p className="job-published">Published {new Date(job.published_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</p>
           <div className="job-detail-copy"><h2>Project brief</h2><p>{job.description}</p></div>
           {isOwner ? <section className="proposal-review-section">
-            <div className="proposal-review-heading"><div><p className="section-kicker">CLIENT REVIEW</p><h2>Freelancer proposals</h2></div><span>{proposals.length} received</span></div>
+            <div className="proposal-review-heading"><div><p className="section-kicker">CLIENT REVIEW</p><h2>Freelancer proposals</h2></div><div className="job-owner-actions"><span>{proposals.length} received</span><Link className="text-link" href={"/jobs/" + job.id + "/edit"}>Edit job <span aria-hidden="true">↗</span></Link></div></div>
             {proposals.length > 0 ? <div className="proposal-review-list">{proposals.map((proposal) => {
               const profile = applicantProfiles[proposal.freelancer_id];
               const canReview = job.status === "open" && (proposal.status === "submitted" || proposal.status === "shortlisted");
@@ -72,7 +72,7 @@ export default async function JobDetailPage({ params, searchParams }: JobDetailP
                 </div> : null}
               </article>;
             })}</div> : <div className="proposal-empty"><p>No proposals have been submitted yet. Freelancers can respond while this job is open.</p></div>}
-            {job.status === "open" ? <form action={setJobStatusAction}><input type="hidden" name="jobId" value={job.id}/><input type="hidden" name="status" value="closed"/><button className="button button-outline" type="submit">Close job</button></form> : <p className="job-closed-note">This job is closed and is no longer accepting proposals.</p>}
+            {job.status === "open" ? <form action={setJobStatusAction}><input type="hidden" name="jobId" value={job.id}/><input type="hidden" name="status" value="closed"/><button className="button button-outline" type="submit">Close job</button></form> : proposals.some((proposal) => proposal.status === "accepted") ? <p className="job-closed-note">A proposal has been accepted and this job is complete. It cannot be reopened.</p> : <form action={setJobStatusAction}><input type="hidden" name="jobId" value={job.id}/><input type="hidden" name="status" value="open"/><button className="button button-outline" type="submit">Reopen job</button></form>}
           </section> : null}
         </article>
         <aside className="job-detail-sidebar"><div className="job-budget-panel">

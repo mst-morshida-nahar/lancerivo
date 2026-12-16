@@ -58,28 +58,12 @@ create policy "Clients can publish their own jobs"
     )
   );
 
-create policy "Clients can update their own jobs"
+create policy "Owners can update their own jobs"
   on public.jobs
   for update
   to authenticated
-  using (
-    client_id = (select auth.uid())
-    and exists (
-      select 1
-      from public.profiles p
-      where p.id = (select auth.uid())
-        and p.account_type in ('client', 'both')
-    )
-  )
-  with check (
-    client_id = (select auth.uid())
-    and exists (
-      select 1
-      from public.profiles p
-      where p.id = (select auth.uid())
-        and p.account_type in ('client', 'both')
-    )
-  );
+  using (client_id = (select auth.uid()))
+  with check (client_id = (select auth.uid()));
 
 grant select on public.jobs to anon, authenticated;
 grant insert (client_id, title, description, category, budget_type, budget_min, budget_max, currency, workplace, status, published_at)
@@ -257,3 +241,34 @@ create trigger proposals_close_job_after_acceptance
   after update of status on public.proposals
   for each row
   execute function private.close_job_after_acceptance();
+
+
+-- A job with an accepted proposal is terminal and cannot be reopened.
+create function private.prevent_reopening_accepted_job()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if old.status = 'closed'
+    and new.status = 'open'
+    and exists (
+      select 1
+      from public.proposals p
+      where p.job_id = old.id
+        and p.status = 'accepted'
+    ) then
+    raise exception 'A job with an accepted proposal cannot be reopened'
+      using errcode = 'check_violation';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function private.prevent_reopening_accepted_job() from public, anon, authenticated;
+
+create trigger jobs_prevent_reopening_accepted
+  before update of status on public.jobs
+  for each row
+  execute function private.prevent_reopening_accepted_job();

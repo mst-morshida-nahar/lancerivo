@@ -16,7 +16,7 @@ The first three implementation slices provide:
 - Email/password signup and sign-in for Client, Freelancer, or Both account types.
 - Email confirmation callback and server-verified protected dashboard.
 - Profile editor with display name, handle, headline, country code, bio, skills, and portfolio URL.
-- Jobs discovery and search, client job posting, proposal submission, and client proposal review workflows.
+- Jobs discovery and search, client job posting and editing, proposal submission, client proposal review, and job close/reopen controls.
 - Proposal shortlist, accept, and reject actions; accepting one proposal automatically closes the job.
 - PostgreSQL Row-Level Security for profile, job, and proposal ownership boundaries.
 - GitHub Actions checks for unit tests, TypeScript, Next.js build, and Cloudflare build output.
@@ -66,7 +66,7 @@ Apply migrations in timestamp order:
 2. `supabase/migrations/202612160002_profile_details.sql`
 3. `supabase/migrations/202612160003_jobs_proposals.sql`
 
-Migrations create member profiles, private trigger helpers, jobs, proposals, ownership rules, public job discovery, participant-only proposal access, and proposal state-transition constraints. An accepted proposal closes the job and a partial unique index prevents a second accepted proposal for the same job.
+Migrations create member profiles, private trigger helpers, jobs, proposals, ownership rules, public job discovery, participant-only proposal access, and proposal state-transition constraints. An accepted proposal closes the job and a partial unique index prevents a second accepted proposal for the same job. Closed jobs with accepted proposals cannot be reopened.
 
 Do not add a Supabase service-role key to browser-exposed environment variables. The database migrations have not been run against a live LANCERIVO project yet, so two-user RLS testing remains a release gate.
 
