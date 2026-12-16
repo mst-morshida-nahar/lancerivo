@@ -9,6 +9,8 @@ create type public.notification_type as enum (
   'message_received'
 );
 
+grant usage on type public.notification_type to authenticated;
+
 create table public.conversations (
   id uuid primary key default gen_random_uuid(),
   proposal_id uuid references public.proposals (id) on delete restrict,

@@ -36,9 +36,9 @@ set search_path = ''
 as $$
   select exists (
     select 1
-    from private.admin_members
-    where private.admin_members.user_id = (select auth.uid())
-      and is_active = true
+    from private.admin_members as admin_members
+    where admin_members.user_id = (select auth.uid())
+      and admin_members.is_active = true
   );
 $$;
 
