@@ -42,3 +42,17 @@ test('moderation audit history is admin-readable and append-only', async () => {
   assert.match(migration, /create trigger moderation_audit_append_only[\s\S]*?before update or delete on public\.moderation_audit/);
   assert.doesNotMatch(migration, /grant (?:insert|update|delete|all) on public\.moderation_audit to authenticated/);
 });
+
+
+test('owners cannot reverse an item hide or closure imposed by admin moderation', async () => {
+  const migration = await readFile(migrationUrl, 'utf8');
+  assert.match(migration, /create function private\.prevent_reopening_admin_moderated_job\(\)/);
+  assert.match(migration, /create function private\.prevent_republishing_admin_moderated_gig\(\)/);
+  assert.match(migration, /create function private\.prevent_republishing_admin_hidden_profile\(\)/);
+  assert.match(migration, /create trigger jobs_block_moderation_reopen/);
+  assert.match(migration, /create trigger gigs_block_moderation_republish/);
+  assert.match(migration, /create trigger profiles_block_moderation_republish/);
+  assert.match(migration, /moderation_audit[\s\S]*?action = 'job_closed'/);
+  assert.match(migration, /moderation_audit[\s\S]*?action = 'gig_paused'/);
+  assert.match(migration, /moderation_audit[\s\S]*?action = 'profile_hidden'/);
+});
