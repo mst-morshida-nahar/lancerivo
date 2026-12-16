@@ -97,3 +97,13 @@ test('moderation review rejects unsupported actions and incomplete notes', () =>
   assert.equal(result.values, null);
   assert.deepEqual(Object.keys(result.errors).sort(), ['action', 'decision', 'resolutionNote']);
 });
+
+test('active moderation status guard accepts only open and reviewing reports', async () => {
+  const { isActiveModerationStatus } = await import('./moderation-validation.mjs');
+
+  assert.equal(isActiveModerationStatus('open'), true);
+  assert.equal(isActiveModerationStatus('reviewing'), true);
+  assert.equal(isActiveModerationStatus('resolved'), false);
+  assert.equal(isActiveModerationStatus('dismissed'), false);
+  assert.equal(isActiveModerationStatus('unexpected'), false);
+});
