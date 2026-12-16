@@ -15,9 +15,9 @@ The current development branch provides:
 - Buyer/seller order requests, immutable package snapshots, order state changes, delivery history, revision requests, and completion.
 - Private two-party proposal/order conversations, append-only messages, and recipient-only in-app notifications.
 - Member reports for Jobs, Gigs, and profiles.
-- Trusted admin moderation workspace, report review, target hiding, and immutable moderation audit history.
+- Trusted admin moderation workspace, report review, target hiding, and immutable moderation audit history. Members cannot republish jobs, gigs, or public profiles hidden by admin moderation.
 - PostgreSQL Row-Level Security, database constraints, and private trigger functions across the marketplace domains.
-- GitHub Actions checks for unit tests, TypeScript, Next.js build, and Cloudflare OpenNext build.
+- GitHub Actions verification: 53 tests passing, TypeScript clean, Next.js production build passing, and Cloudflare OpenNext build passing.
 - GitHub-connected Vercel preview deployments for this branch.
 
 The application code and migrations are in place, but live account registration, marketplace persistence, cross-account RLS isolation, and moderation workflows are **not active yet**. A dedicated LANCERIVO Supabase project still needs to be created and connected. Migrations have not been applied to a live database, and no administrator has been provisioned. No other project is being reused.
@@ -32,7 +32,11 @@ The application code and migrations are in place, but live account registration,
 
 The current Vercel Preview deployment is available at:
 
-- https://lancerivo-4nknk5u3e-tasnimamin38-4884s-projects.vercel.app
+- https://lancerivo-gxf1fncyl-tasnimamin38-4884s-projects.vercel.app
+
+Stable branch preview alias:
+
+- https://lancerivo-git-feat-v1-foundation-tasnimamin38-4884s-projects.vercel.app
 
 New commits on `feat/v1-foundation` automatically produce Vercel Preview deployments. This preview does not mean Supabase is connected, and it is not the Production deployment.
 

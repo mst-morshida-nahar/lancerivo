@@ -133,36 +133,38 @@
 
 ## Task 6: Admin moderation and release hardening
 
-**Files:** `private.admin_members` bootstrap role table and verifier; moderation report schema and RLS migration; append-only audit table and triggers; admin server actions and protected admin routes; report entry forms for jobs/gigs/profiles; moderation tests and operational docs.
+**Files:** private trusted-admin registry, moderation validation/persistence, member reports, protected admin routes/actions, moderation triggers, and append-only audit migration.
 
 **Implementation notes:**
 - `private.admin_members` is private, has no authenticated table grants, and is populated only by a trusted database owner.
-- `public.is_current_admin()` returns only the current caller's boolean role state. The atomic `public.review_moderation_report()` function rechecks admin membership before any target change.
-- Job, Gig, and public-profile reports are visible only to the reporter and trusted admins. Duplicate active reports from one member for the same item are blocked.
-- Admin moderation uses one transaction: hide the target, resolve the report, and append an immutable audit event together. A failed target change leaves the report unchanged.
-
-**Interfaces and behavior:**
-- Admin role records are provisioned only by a trusted database owner; no client signup, profile metadata, or public action can grant the role.
-- Admin authorization uses a server-verified identity and a private database-owned role lookup; failures deny access.
-- Members can submit reports on jobs, gigs, or profiles and can read only their own reports.
-- Admins can review/resolve reports and pause/close abusive listings through authorized server actions.
-- Every consequential moderation action appends an immutable audit record with actor, target, action, and timestamp.
-- Audit and report data is not publicly readable; non-admin member queries cannot enumerate other users' reports or audit history.
+- `public.is_current_admin()` returns only the caller's boolean role state. `public.review_moderation_report()` rechecks the trusted role inside an atomic database transaction.
+- Members can report Jobs, Gigs, or profiles; they can read only their own report records.
+- Admins can review reports, close jobs, pause gigs, or hide public profiles.
+- Moderation audit rows record actor, target, action, before/after state, and timestamp.
+- Database triggers prevent owners from reopening jobs, republishing gigs, or re-exposing profiles hidden by admin moderation. Only a trusted admin can reverse that state.
 
 **Steps:**
-- [x] Write tests for validation, fail-closed admin verification, report ownership, moderator decisions, target moderation, and append-only audit behavior first.
-- [x] Add private admin role/bootstrap schema and a current-user admin verifier.
-- [x] Add report submission and atomic admin review flows with database-enforced RLS.
-- [x] Add report entry forms to Job, Gig, and related public profile views.
-- [x] Add an admin report queue, target hide actions, append-only audit triggers, and admin-only audit history.
-- [ ] Verify all tests, TypeScript, Next.js production build, and OpenNext/Cloudflare build in GitHub Actions after this implementation commit.
-- [ ] After a dedicated Supabase project exists, provision the initial trusted admin manually and verify an ordinary user cannot gain or emulate admin access.
+- [x] Write moderation validation, persistence, RLS, audit, and owner-republish guard tests before implementation.
+- [x] Add private trusted admin registry; no signup/profile field can grant admin.
+- [x] Add job/gig/profile report forms and report-specific ownership rules.
+- [x] Add admin report queue and atomic review/hide operations.
+- [x] Add append-only audit trail and admin-only audit visibility.
+- [x] Add database guards blocking owners from reversing admin moderation.
+- [x] GitHub Actions run 49718398165 passed: 53 tests, 0 failed; TypeScript, Next.js production build, and OpenNext/Cloudflare build all passed.
+- [ ] Apply migrations 001–006 to a dedicated Supabase project. Provision the first trusted admin manually, then verify admin denial for normal users, report privacy, target hiding, append-only audit, and owner re-publication denial using two or more real accounts.
+
+## Current deployment
+
+- Vercel Project: lancerivo, connected to mst-morshida-nahar/lancerivo.
+- Latest verified Preview: https://lancerivo-gxf1fncyl-tasnimamin38-4884s-projects.vercel.app
+- Stable branch alias: https://lancerivo-git-feat-v1-foundation-tasnimamin38-4884s-projects.vercel.app
+- This is a Preview deployment, not a Production custom-domain launch.
 
 ## Unresolved release decisions
 
-- Supabase project is not connected; migrations are authored but not applied remotely.
+- No dedicated LANCERIVO Supabase project exists yet; migrations are authored but not applied remotely. Live signup, persistence, cross-account RLS, and moderation integration are not verified.
 - The user must choose an organization for a new Supabase project. Check the quote and get explicit approval before creating any nonzero-cost resource.
 - Domain/DNS ownership is unverified; do not configure a custom domain.
 - OAuth providers and identity verification policy need release decisions.
 - Payment/escrow/payout/tax/refunds/disputes need separate design and approval.
-- Production launch needs backup/restore, abuse controls, monitoring, legal pages and cost review.
+- Production launch needs backup/restore, abuse controls, monitoring, legal pages, runtime verification, and cost review.
