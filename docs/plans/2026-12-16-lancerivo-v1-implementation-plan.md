@@ -77,8 +77,9 @@
 - [x] Write four job/proposal validation tests before implementation; observe expected missing-module failure.
 - [x] Add validation implementation; same four tests pass locally.
 - [x] Add jobs/proposals SQL migration with RLS, ownership, unique acceptance, and status transition rules.
-- [x] Add public job listing, posting form, job detail, proposal submission, client review actions, and dashboard link.
-- [ ] GitHub Actions must validate all 14 tests, TypeScript, Next.js production build, and OpenNext/Cloudflare build after this task commit.
+- [x] Add public job listing, posting/edit forms, job detail, proposal submission, client review actions, job close/reopen controls, and dashboard link.
+- [x] Add and pass database-mapping tests for camelCase form values to PostgreSQL snake_case columns; server-side user IDs are included by the mapping helpers.
+- [ ] GitHub Actions must validate all 16 tests, TypeScript, Next.js production build, and OpenNext/Cloudflare build after the final mapping/security patch.
 - [ ] Apply migration 003 to the dedicated LANCERIVO Supabase project and verify client/freelancer actions, closed-job rejection, proposal privacy, acceptance/auto-close, and two-user RLS isolation.
 
 ## Task 4: Gigs and order lifecycle

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AuthActionState } from "@/lib/auth/action-state";
 import { validateJobInput, validateProposalInput } from "@/lib/marketplace/marketplace-validation.mjs";
+import { mapJobRecordForInsert, mapProposalRecordForInsert } from "@/lib/marketplace/persistence.mjs";
 
 function formValue(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -41,10 +42,11 @@ export async function createJobAction(_previousState: AuthActionState, formData:
     return { status: "error", message: "Only client accounts can publish jobs. Change your account type in your profile settings if you also hire." };
   }
 
-  const { data, error } = await member.supabase.from("jobs").insert({
-    client_id: member.userId,
-    ...validation.values,
-  }).select("id").single();
+  const { data, error } = await member.supabase
+    .from("jobs")
+    .insert(mapJobRecordForInsert(member.userId, validation.values))
+    .select("id")
+    .single();
 
   if (error || !data) return { status: "error", message: "We could not publish this job. Refresh the page and try again." };
   revalidatePath("/jobs");
@@ -76,11 +78,9 @@ export async function submitProposalAction(_previousState: AuthActionState, form
     return { status: "error", message: "This job is no longer accepting proposals." };
   }
 
-  const { error } = await member.supabase.from("proposals").insert({
-    job_id: jobId,
-    freelancer_id: member.userId,
-    ...validation.values,
-  });
+  const { error } = await member.supabase
+    .from("proposals")
+    .insert(mapProposalRecordForInsert(jobId, member.userId, validation.values));
   if (error?.code === "23505") return { status: "error", message: "You have already sent a proposal for this job." };
   if (error) return { status: "error", message: "We could not send your proposal. Refresh the page and try again." };
 
