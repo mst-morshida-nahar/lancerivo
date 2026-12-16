@@ -51,7 +51,7 @@
 - /auth/callback exchanges the one-time email confirmation code and allows only same-origin relative next paths.
 
 **Steps:**
-- [x] Write validation tests before implementation; observe missing-module test failure.
+- [x] Write validation tests before implementation; observe expected missing-module test failure.
 - [x] Add signup/sign-in/profile validation and run six auth tests successfully.
 - [x] Add signup/sign-in forms, server actions, email confirmation callback, and protected dashboard/profile pages.
 - [x] Extend profile schema and RLS so owners can read private profiles and update their own allowed columns.
@@ -60,18 +60,19 @@
 
 ## Task 3: Jobs and proposal workflow
 
-**Files:** `src/lib/marketplace/marketplace-validation.mjs`, validation tests and declaration file; `src/app/actions/marketplace.ts`; jobs listing, posting, and dynamic detail routes; Job/Proposal forms; jobs/proposals migration; dashboard CTA; jobs/proposal styles.
+**Files:** `src/lib/marketplace/marketplace-validation.mjs`, validation tests and declaration file; `src/lib/marketplace/persistence.mjs` and tests; `src/app/actions/marketplace.ts`; jobs listing, posting, editing, and dynamic detail routes; Job/Proposal forms; jobs/proposals migration; dashboard CTA; jobs/proposal styles.
 
 **Interfaces and behavior:**
 - validateJobInput normalizes a project title, description, category, fixed/hourly budget range, three-letter currency, and remote/onsite/hybrid workplace.
 - validateProposalInput accepts a cover letter, proposed budget, and integer delivery estimate.
-- createJobAction verifies claims, checks Client/Both profile type, and inserts a job owned by the authenticated member.
-- Public discovery reads open jobs only; the job owner can also read their own closed job.
-- submitProposalAction verifies claims, requires Freelancer/Both profile type, rejects own-job applications, and inserts a proposal for an open job.
+- Persistence mapping helpers convert camelCase validated form values to explicit PostgreSQL snake_case columns and accept participant IDs only from the server's verified user claim.
+- createJobAction verifies claims, checks Client/Both profile type, and inserts a job owned by the authenticated member. Job state and published timestamp are database defaults; insert permissions do not allow clients to forge either field.
+- Public discovery reads published open jobs only; the job owner can also read their own closed job.
+- A job owner can edit, close, or reopen their job. An accepted-proposal job is terminal and cannot be reopened.
+- submitProposalAction verifies claims, requires Freelancer/Both profile type, rejects own-job applications, and inserts a proposal for an open job. Proposal initial status is database default and cannot be forged by direct insert.
 - Proposal reads are restricted to the applicant and the owning client.
 - A client may shortlist, accept, or reject a submitted/shortlisted proposal; a freelancer may withdraw their own active proposal.
 - A database trigger enforces valid proposal status transitions. A partial unique index allows at most one accepted proposal per job, and acceptance closes the job.
-- Job owner can close their own open job.
 
 **Steps:**
 - [x] Write four job/proposal validation tests before implementation; observe expected missing-module failure.
@@ -79,7 +80,7 @@
 - [x] Add jobs/proposals SQL migration with RLS, ownership, unique acceptance, and status transition rules.
 - [x] Add public job listing, posting/edit forms, job detail, proposal submission, client review actions, job close/reopen controls, and dashboard link.
 - [x] Add and pass database-mapping tests for camelCase form values to PostgreSQL snake_case columns; server-side user IDs are included by the mapping helpers.
-- [ ] GitHub Actions must validate all 16 tests, TypeScript, Next.js production build, and OpenNext/Cloudflare build after the final mapping/security patch.
+- [x] GitHub Actions validated all 16 tests, TypeScript, Next.js production build, and OpenNext/Cloudflare build on commit 33028b153934bcc6e0a6e284cb333c4010a6366f.
 - [ ] Apply migration 003 to the dedicated LANCERIVO Supabase project and verify client/freelancer actions, closed-job rejection, proposal privacy, acceptance/auto-close, and two-user RLS isolation.
 
 ## Task 4: Gigs and order lifecycle
@@ -101,7 +102,7 @@
 - Conversation members only can read/send messages.
 - Notifications are recipient-only.
 - Moderation requires a server-verified admin role outside user-editable metadata.
-- Consequential admin actions append audit records.
+- Consequential moderation actions append audit records.
 - Test non-member denial, recipient isolation, admin denial, audit append-only behavior and backup/restore.
 - Commit: feat: add messaging and marketplace moderation.
 
