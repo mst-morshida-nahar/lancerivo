@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const migrationUrl = new URL(
+  '../../../supabase/migrations/202612160006_admin_moderation.sql',
+  import.meta.url,
+);
+
+test('admin membership is private and never writable through authenticated PostgREST grants', async () => {
+  const migration = await readFile(migrationUrl, 'utf8');
+  assert.match(migration, /create table private\.admin_members/);
+  assert.match(migration, /revoke all on table private\.admin_members from public, anon, authenticated/);
+  assert.match(migration, /create function private\.is_admin\(\)[\s\S]*?security definer[\s\S]*?set search_path = ''/);
+  assert.match(migration, /where admin_members\.user_id = \(select auth\.uid\(\)\)/);
+  assert.match(migration, /grant execute on function public\.is_current_admin\(\) to authenticated/);
+  assert.doesNotMatch(migration, /grant (?:insert|update|delete|all) on table private\.admin_members to authenticated/);
+});
+
+test('members can submit and read only their own reports while admins can review all reports', async () => {
+  const migration = await readFile(migrationUrl, 'utf8');
+  assert.match(migration, /create policy "Members can submit reports for themselves"/);
+  assert.match(migration, /reporter_id = \(select auth\.uid\(\)\)/);
+  assert.match(migration, /create policy "Reporters and admins can read reports"/);
+  assert.match(migration, /private\.is_admin\(\)/);
+  assert.match(migration, /create policy "Admins can review reports"/);
+});
+
+test('admin moderation can hide jobs, gigs, and public profiles only for trusted admins', async () => {
+  const migration = await readFile(migrationUrl, 'utf8');
+  assert.match(migration, /create policy "Admins can moderate jobs"/);
+  assert.match(migration, /create policy "Admins can moderate gigs"/);
+  assert.match(migration, /create policy "Admins can hide public profiles"/);
+  assert.match(migration, /private\.is_admin\(\)/);
+});
+
+test('moderation audit history is admin-readable and append-only', async () => {
+  const migration = await readFile(migrationUrl, 'utf8');
+  assert.match(migration, /create table public\.moderation_audit/);
+  assert.match(migration, /create policy "Admins can read moderation audit"/);
+  assert.match(migration, /create function private\.prevent_moderation_audit_mutation\(\)/);
+  assert.match(migration, /create trigger moderation_audit_append_only[\s\S]*?before update or delete on public\.moderation_audit/);
+  assert.doesNotMatch(migration, /grant (?:insert|update|delete|all) on public\.moderation_audit to authenticated/);
+});
