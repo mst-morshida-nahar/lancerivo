@@ -6,7 +6,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AuthActionState } from "@/lib/auth/action-state";
 import { validateJobInput, validateProposalInput } from "@/lib/marketplace/marketplace-validation.mjs";
 import { mapJobRecordForInsert, mapProposalRecordForInsert } from "@/lib/marketplace/persistence.mjs";
-import { validateGigInput, validateGigOrderInput, validateOrderDeliveryInput, canTransitionGigOrder } from "@/lib/marketplace/gigs-validation.mjs";
+import { validateGigInput, validateGigOrderInput, validateOrderDeliveryInput, canTransitionGigOrder, isGigOrderStatus } from "@/lib/marketplace/gigs-validation.mjs";
 import { mapGigRecordForInsert, mapGigPackageRecordsForInsert, mapGigOrderRecordForInsert, mapOrderDeliveryRecordForInsert } from "@/lib/marketplace/gigs-persistence.mjs";
 
 function formValue(formData: FormData, key: string): string {
@@ -408,8 +408,8 @@ export async function updateGigOrderStatusAction(formData: FormData): Promise<vo
   const orderId = formValue(formData, "orderId");
   const nextStatus = formValue(formData, "status");
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId)) redirect("/orders");
-  const allowedStatuses = ["accepted", "in_progress", "revision_requested", "completed", "cancelled"];
-  if (!allowedStatuses.includes(nextStatus)) redirect("/orders/" + orderId);
+  const allowedStatuses = new Set(["accepted", "in_progress", "revision_requested", "completed", "cancelled"]);
+  if (!allowedStatuses.has(nextStatus) || !isGigOrderStatus(nextStatus)) redirect("/orders/" + orderId);
 
   const member = await getVerifiedMember();
   if (!member.supabase || !member.userId) redirect("/sign-in");

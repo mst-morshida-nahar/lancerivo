@@ -1,6 +1,10 @@
 const PACKAGE_TIERS = new Set(['basic', 'standard', 'premium']);
 const ORDER_STATUSES = new Set(['requested', 'accepted', 'in_progress', 'delivered', 'revision_requested', 'completed', 'cancelled']);
 
+export function isGigOrderStatus(value) {
+  return typeof value === 'string' && ORDER_STATUSES.has(value);
+}
+
 function textValue(value) {
   return typeof value === 'string' ? value.trim() : '';
 }

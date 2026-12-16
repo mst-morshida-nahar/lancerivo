@@ -32,3 +32,5 @@ export function validateGigInput(input?: Record<string, unknown>): MarketplaceRe
 export function validateGigOrderInput(input?: Record<string, unknown>): MarketplaceResult<GigOrderInputValues>;
 export function validateOrderDeliveryInput(input?: Record<string, unknown>): MarketplaceResult<OrderDeliveryInputValues>;
 export function canTransitionGigOrder(currentStatus: GigOrderStatus, nextStatus: GigOrderStatus, actor: "buyer" | "seller"): boolean;
+
+export function isGigOrderStatus(value: unknown): value is GigOrderStatus;
