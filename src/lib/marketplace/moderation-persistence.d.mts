@@ -3,19 +3,16 @@ import type {
   ModerationReviewValues,
 } from "./moderation-validation.mjs";
 
-export function mapModerationReportForInsert(
-  reporterId: string,
-  values: ModerationReportValues,
-): {
+export function mapModerationReportForInsert(reporterId: string, values: ModerationReportValues): {
   reporter_id: string;
-  target_type: ModerationReportValues["targetType"];
+  target_type: string;
   target_id: string;
-  reason: ModerationReportValues["reason"];
+  reason: string;
   details: string;
 };
 
 export function mapModerationReviewForUpdate(values: ModerationReviewValues): {
-  status: ModerationReviewValues["decision"];
-  action: ModerationReviewValues["action"];
+  status: "reviewing" | "resolved" | "dismissed";
+  action: "none" | "hide_target";
   resolution_note: string;
 };
