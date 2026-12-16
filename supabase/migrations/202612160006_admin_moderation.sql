@@ -339,12 +339,14 @@ declare
   before_value jsonb;
   after_value jsonb;
   action_name text;
+  current_report_id uuid;
 begin
   if not (select private.is_admin()) or (select auth.uid()) is null then
     return new;
   end if;
 
   target_identifier := (to_jsonb(new) ->> 'id')::uuid;
+  current_report_id := nullif(current_setting('lancerivo.moderation_report_id', true), '')::uuid;
 
   if tg_table_name = 'jobs' then
     target_kind := 'job';
@@ -376,10 +378,10 @@ begin
 
   if before_value is distinct from after_value then
     insert into public.moderation_audit (
-      actor_id, target_type, target_id, action, before_state, after_state
+      actor_id, report_id, target_type, target_id, action, before_state, after_state
     )
     values (
-      (select auth.uid()), target_kind, target_identifier, action_name, before_value, after_value
+      (select auth.uid()), current_report_id, target_kind, target_identifier, action_name, before_value, after_value
     );
   end if;
 
@@ -403,6 +405,102 @@ create trigger profiles_moderation_audit
   after update of is_public on public.profiles
   for each row
   execute function private.audit_admin_target_change();
+
+create function private.prevent_reopening_admin_moderated_job()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if old.status = 'closed'
+    and new.status = 'open'
+    and not (select private.is_admin())
+    and exists (
+      select 1
+      from public.moderation_audit
+      where target_type = 'job'
+        and target_id = old.id
+        and action = 'job_closed'
+    ) then
+    raise exception 'A job closed by admin moderation cannot be reopened by its owner'
+      using errcode = 'insufficient_privilege';
+  end if;
+
+  return new;
+end;
+$;
+
+revoke all on function private.prevent_reopening_admin_moderated_job() from public, anon, authenticated;
+
+create trigger jobs_block_moderation_reopen
+  before update of status on public.jobs
+  for each row
+  execute function private.prevent_reopening_admin_moderated_job();
+
+create function private.prevent_republishing_admin_moderated_gig()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if old.status = 'paused'
+    and new.status = 'published'
+    and not (select private.is_admin())
+    and exists (
+      select 1
+      from public.moderation_audit
+      where target_type = 'gig'
+        and target_id = old.id
+        and action = 'gig_paused'
+    ) then
+    raise exception 'A gig paused by admin moderation cannot be republished by its owner'
+      using errcode = 'insufficient_privilege';
+  end if;
+
+  return new;
+end;
+$;
+
+revoke all on function private.prevent_republishing_admin_moderated_gig() from public, anon, authenticated;
+
+create trigger gigs_block_moderation_republish
+  before update of status on public.gigs
+  for each row
+  execute function private.prevent_republishing_admin_moderated_gig();
+
+create function private.prevent_republishing_admin_hidden_profile()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if old.is_public = false
+    and new.is_public = true
+    and not (select private.is_admin())
+    and exists (
+      select 1
+      from public.moderation_audit
+      where target_type = 'profile'
+        and target_id = old.id
+        and action = 'profile_hidden'
+    ) then
+    raise exception 'A profile hidden by admin moderation cannot be republished by its owner'
+      using errcode = 'insufficient_privilege';
+  end if;
+
+  return new;
+end;
+$;
+
+revoke all on function private.prevent_republishing_admin_hidden_profile() from public, anon, authenticated;
+
+create trigger profiles_block_moderation_republish
+  before update of is_public on public.profiles
+  for each row
+  execute function private.prevent_republishing_admin_hidden_profile();
 
 -- This is the sole report-review command. It is atomic: if the target cannot be hidden,
 -- the report stays unchanged and no partial audit entry is committed.
@@ -474,18 +572,71 @@ begin
   end if;
 
   if p_action = 'hide_target' then
+    perform set_config('lancerivo.moderation_report_id', report_row.id::text, true);
+
     if report_row.target_type = 'job' then
       update public.jobs set status = 'closed' where id = report_row.target_id;
+      if not found then
+        raise exception 'The reported job no longer exists' using errcode = 'foreign_key_violation';
+      end if;
+      if not exists (
+        select 1 from public.moderation_audit
+        where report_id = report_row.id
+          and target_type = 'job'
+          and target_id = report_row.target_id
+          and action = 'job_closed'
+      ) then
+        insert into public.moderation_audit (
+          actor_id, report_id, target_type, target_id, action, before_state, after_state
+        ) values (
+          (select auth.uid()), report_row.id, 'job', report_row.target_id, 'job_closed',
+          jsonb_build_object('status', 'unchanged'),
+          jsonb_build_object('status', 'closed', 'moderation_report', report_row.id)
+        );
+      end if;
     elsif report_row.target_type = 'gig' then
       update public.gigs set status = 'paused' where id = report_row.target_id;
+      if not found then
+        raise exception 'The reported service no longer exists' using errcode = 'foreign_key_violation';
+      end if;
+      if not exists (
+        select 1 from public.moderation_audit
+        where report_id = report_row.id
+          and target_type = 'gig'
+          and target_id = report_row.target_id
+          and action = 'gig_paused'
+      ) then
+        insert into public.moderation_audit (
+          actor_id, report_id, target_type, target_id, action, before_state, after_state
+        ) values (
+          (select auth.uid()), report_row.id, 'gig', report_row.target_id, 'gig_paused',
+          jsonb_build_object('status', 'unchanged'),
+          jsonb_build_object('status', 'paused', 'moderation_report', report_row.id)
+        );
+      end if;
     elsif report_row.target_type = 'profile' then
       update public.profiles set is_public = false where id = report_row.target_id;
+      if not found then
+        raise exception 'The reported profile no longer exists' using errcode = 'foreign_key_violation';
+      end if;
+      if not exists (
+        select 1 from public.moderation_audit
+        where report_id = report_row.id
+          and target_type = 'profile'
+          and target_id = report_row.target_id
+          and action = 'profile_hidden'
+      ) then
+        insert into public.moderation_audit (
+          actor_id, report_id, target_type, target_id, action, before_state, after_state
+        ) values (
+          (select auth.uid()), report_row.id, 'profile', report_row.target_id, 'profile_hidden',
+          jsonb_build_object('is_public', 'unchanged'),
+          jsonb_build_object('is_public', false, 'moderation_report', report_row.id)
+        );
+      end if;
     end if;
 
-    if not found then
-      raise exception 'The reported item no longer exists'
-        using errcode = 'foreign_key_violation';
-    end if;
+    perform set_config('lancerivo.moderation_report_id', '', true);
   end if;
 
   update public.moderation_reports
