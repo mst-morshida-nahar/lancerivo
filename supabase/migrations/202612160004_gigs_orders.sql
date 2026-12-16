@@ -272,7 +272,7 @@ create policy "Clients can request active published gig packages"
       from public.gig_packages gp
       join public.gigs g on g.id = gp.gig_id
       where gp.id = package_id
-        and gp.gig_id = gig_id
+        and gp.gig_id = public.gig_orders.gig_id
         and gp.is_active = true
         and g.status = 'published'
         and g.freelancer_id = seller_id
