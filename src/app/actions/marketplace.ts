@@ -44,8 +44,6 @@ export async function createJobAction(_previousState: AuthActionState, formData:
   const { data, error } = await member.supabase.from("jobs").insert({
     client_id: member.userId,
     ...validation.values,
-    status: "open",
-    published_at: new Date().toISOString(),
   }).select("id").single();
 
   if (error || !data) return { status: "error", message: "We could not publish this job. Refresh the page and try again." };
@@ -82,7 +80,6 @@ export async function submitProposalAction(_previousState: AuthActionState, form
     job_id: jobId,
     freelancer_id: member.userId,
     ...validation.values,
-    status: "submitted",
   });
   if (error?.code === "23505") return { status: "error", message: "You have already sent a proposal for this job." };
   if (error) return { status: "error", message: "We could not send your proposal. Refresh the page and try again." };

@@ -66,7 +66,7 @@ create policy "Owners can update their own jobs"
   with check (client_id = (select auth.uid()));
 
 grant select on public.jobs to anon, authenticated;
-grant insert (client_id, title, description, category, budget_type, budget_min, budget_max, currency, workplace, status, published_at)
+grant insert (client_id, title, description, category, budget_type, budget_min, budget_max, currency, workplace)
   on public.jobs to authenticated;
 grant update (title, description, category, budget_type, budget_min, budget_max, currency, workplace, status, updated_at)
   on public.jobs to authenticated;
@@ -178,8 +178,10 @@ create policy "Clients can review proposals on their open jobs"
     )
   );
 
-grant select, insert on public.proposals to authenticated;
-grant update (status, updated_at) on public.proposals to authenticated;
+grant select on public.proposals to authenticated;
+grant insert (job_id, freelancer_id, cover_letter, proposed_budget, estimated_days)
+  on public.proposals to authenticated;
+grant update (status) on public.proposals to authenticated;
 
 create function private.guard_proposal_status_transition()
 returns trigger
