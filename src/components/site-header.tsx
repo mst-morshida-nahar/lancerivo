@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { BrandMark } from "@/components/brand-mark";
+import { signOutAction } from "@/app/actions/auth";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export function SiteHeader() {
+export async function SiteHeader() {
+  const supabase = await createSupabaseServerClient();
+  const { data } = supabase ? await supabase.auth.getClaims() : { data: null };
+  const isAuthenticated = typeof data?.claims?.sub === "string";
+
   return (
     <header className="site-header">
       <div className="container header-inner">
@@ -13,9 +19,21 @@ export function SiteHeader() {
         </nav>
         <div className="header-actions">
           <Link className="header-text-link" href="/jobs">Browse marketplace</Link>
-          <Link className="button button-dark button-small" href="/#ways-to-work">
-            Get started <span aria-hidden="true">↗</span>
-          </Link>
+          {isAuthenticated ? (
+            <>
+              <Link className="button button-dark button-small" href="/dashboard">Dashboard</Link>
+              <form action={signOutAction} className="header-signout">
+                <button type="submit">Sign out</button>
+              </form>
+            </>
+          ) : (
+            <>
+              <Link className="header-text-link" href="/sign-in">Sign in</Link>
+              <Link className="button button-dark button-small" href="/sign-up">
+                Get started <span aria-hidden="true">↗</span>
+              </Link>
+            </>
+          )}
         </div>
         <details className="mobile-nav">
           <summary aria-label="Open navigation"><span></span><span></span></summary>
@@ -23,6 +41,17 @@ export function SiteHeader() {
             <Link href="/jobs">Find work</Link>
             <Link href="/gigs">Explore services</Link>
             <Link href="/#how-it-works">How it works</Link>
+            {isAuthenticated ? (
+              <>
+                <Link href="/dashboard">Dashboard</Link>
+                <form action={signOutAction}><button className="mobile-signout" type="submit">Sign out</button></form>
+              </>
+            ) : (
+              <>
+                <Link href="/sign-in">Sign in</Link>
+                <Link href="/sign-up">Create account</Link>
+              </>
+            )}
           </nav>
         </details>
       </div>

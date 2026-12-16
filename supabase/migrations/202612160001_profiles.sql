@@ -1,6 +1,9 @@
 -- LANCERIVO v1: public member profiles.
 -- Apply with the Supabase SQL editor or Supabase CLI after configuring a project.
 
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
 create type public.account_type as enum ('client', 'freelancer', 'both');
 
 create table public.profiles (
@@ -25,24 +28,25 @@ create index profiles_public_account_type_idx
 
 alter table public.profiles enable row level security;
 
-create policy "Public profiles are visible to everyone"
+create policy "Public profiles and their owners are visible"
   on public.profiles
   for select
-  using (is_public = true);
+  to anon, authenticated
+  using (is_public = true or (select auth.uid()) = id);
 
 create policy "Members can update their own profile"
   on public.profiles
   for update
   to authenticated
-  using (auth.uid() = id)
-  with check (auth.uid() = id);
+  using ((select auth.uid()) = id)
+  with check ((select auth.uid()) = id);
 
 grant usage on type public.account_type to anon, authenticated;
 grant select on public.profiles to anon, authenticated;
 grant update (display_name, handle, avatar_url, headline, country_code, account_type, is_public, updated_at)
   on public.profiles to authenticated;
 
-create function public.set_updated_at()
+create function private.set_updated_at()
 returns trigger
 language plpgsql
 set search_path = ''
@@ -53,12 +57,14 @@ begin
 end;
 $$;
 
+revoke all on function private.set_updated_at() from public, anon, authenticated;
+
 create trigger profiles_set_updated_at
   before update on public.profiles
   for each row
-  execute function public.set_updated_at();
+  execute function private.set_updated_at();
 
-create function public.handle_new_user()
+create function private.handle_new_user()
 returns trigger
 language plpgsql
 security definer
@@ -88,9 +94,9 @@ begin
 end;
 $$;
 
-revoke execute on function public.handle_new_user() from public, anon, authenticated;
+revoke all on function private.handle_new_user() from public, anon, authenticated;
 
 create trigger on_auth_user_created
   after insert on auth.users
   for each row
-  execute function public.handle_new_user();
+  execute function private.handle_new_user();

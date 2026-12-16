@@ -28,24 +28,35 @@
 - buildMarketplaceSearchUrl(surface: 'jobs' | 'gigs', query: unknown): string encodes a normalized query; unsupported surfaces throw TypeError.
 - getSupabasePublicConfig() returns URL/key only when both public values are configured.
 - Browser/server Supabase client helpers return null without configuration.
-- Session helper refreshes cookie-backed Supabase auth and validates claims when configured.
+- Session helper refreshes cookie-backed auth state and validates claims when configured.
 
 **Steps:**
 - [x] Write tests first for whitespace, encoding, blank queries, and unsupported marketplace surfaces.
-- [x] Observe expected failure due missing production module.
-- [x] Add the search utility and responsive public marketplace pages.
-- [x] Run same tests: four pass.
-- [ ] GitHub CI must validate TypeScript, Next.js build, and OpenNext build.
+- [x] Observe the missing-module failure before implementation.
+- [x] Add the utility and responsive public marketplace pages.
+- [x] Run focused tests: four pass.
+- [x] GitHub Actions validated unit tests, TypeScript, Next.js production build, and OpenNext/Cloudflare build on the foundation commit.
 
 ## Task 2: Authentication and member profile experience
 
-**Files:** Sign-in/sign-up pages, auth callback, auth form, account menu, Supabase migrations and auth tests.
+**Files:** Sign-in/sign-up pages, auth callback, server actions, profile editor, account-aware header/dashboard, profile SQL migrations, and auth input tests.
 
-- Signup fields: full name, email, password, account type (client/freelancer/both).
-- Sign-in and sign-out use Supabase Auth and refresh session state.
-- Protected server routes verify claims. User-editable metadata never grants admin privileges.
-- Test validation errors, sign-in/out, route protection, profile creation trigger, and owner isolation with two users.
-- Commit: feat: add member authentication.
+**Interfaces:**
+- validateSignUpInput accepts fullName, email, password, and accountType (client/freelancer/both) and returns field-level errors or normalized values.
+- validateSignInInput accepts email/password and preserves password characters exactly.
+- validateProfileInput normalizes handle/country code/skills and rejects invalid portfolio URL schemes.
+- signUpAction stores the chosen account type only as member profile metadata; it is never used to grant admin permissions.
+- signInAction uses Supabase password auth; signOutAction clears the cookie-backed session.
+- updateProfileAction verifies getClaims() on the server and updates only the current member's row.
+- /auth/callback exchanges the one-time email confirmation code and allows only same-origin relative next paths.
+
+**Steps:**
+- [x] Write validation tests before implementation; observe missing-module test failure.
+- [x] Add signup/sign-in/profile validation and run the same six tests: all pass locally.
+- [x] Add signup/sign-in forms, server actions, email confirmation callback, and protected dashboard/profile pages.
+- [x] Extend profile schema and RLS so owners can read private profiles and update their own allowed columns.
+- [ ] GitHub Actions must validate the full application after this commit.
+- [ ] Apply both profile migrations to a dedicated LANCERIVO Supabase project and verify signup, email callback, session refresh, profile update, and two-user RLS isolation. No dedicated project currently exists, so this live integration step remains blocked until one is created.
 
 ## Task 3: Jobs and proposal workflow
 
@@ -54,7 +65,7 @@
 - Only the client owner may create/update/close a job.
 - Public discovery returns open and published jobs.
 - Authenticated freelancers submit proposals only to open jobs.
-- Proposals are visible only to the author and owning client.
+- Proposals are visible only to their author and owning client.
 - Test listing visibility, owner-only writes, closed-job proposal rejection and cross-account access denial.
 - Commit: feat: add jobs and proposals.
 
@@ -78,13 +89,14 @@
 - Notifications are recipient-only.
 - Moderation requires a server-verified admin role outside user-editable metadata.
 - Consequential admin actions append audit records.
-- Test non-member denial, recipient isolation, admin denial, append-only audit and backup/restore.
+- Test non-member denial, recipient isolation, admin denial, audit append-only behavior and backup/restore.
 - Commit: feat: add messaging and marketplace moderation.
 
 ## Unresolved release decisions
 
-- Domain/DNS ownership unverified; do not configure a custom domain.
-- Supabase project not connected; migration is not applied remotely.
-- Social login provider and identity verification policy need release decisions.
+- Supabase project is not connected; migrations are authored but not applied remotely.
+- The user must choose an organization for a new Supabase project. Check the quote and get explicit approval before creating any nonzero-cost resource.
+- Domain/DNS ownership is unverified; do not configure a custom domain.
+- OAuth providers and identity verification policy need release decisions.
 - Payment/escrow/payout/tax/refunds/disputes need separate design and approval.
 - Production launch needs backup/restore, abuse controls, monitoring, legal pages and cost review.
