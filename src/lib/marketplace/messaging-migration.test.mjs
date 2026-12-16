@@ -35,3 +35,9 @@ test('conversation membership policy uses a private helper after the member tabl
   assert.ok(helper > memberTable && helper < conversationPolicy);
   assert.match(migration, /grant execute on function private\.is_conversation_member\(uuid, uuid\) to authenticated/);
 });
+
+
+test('authenticated recipients receive usage rights for the notification event type', async () => {
+  const migration = await readFile(migrationUrl, 'utf8');
+  assert.match(migration, /grant usage on type public\.notification_type to authenticated/);
+});
