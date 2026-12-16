@@ -23,3 +23,15 @@ test('notification policies restrict reads and read-state changes to the recipie
   assert.match(migration, /grant update \(read_at\) on public\.notifications to authenticated/);
   assert.doesNotMatch(migration, /grant insert on public\.notifications to authenticated/);
 });
+
+
+test('conversation membership policy uses a private helper after the member table exists', async () => {
+  const migration = await readFile(migrationUrl, 'utf8');
+  const memberTable = migration.indexOf('create table public.conversation_members');
+  const conversationPolicy = migration.indexOf('create policy "Conversation members can read participants in their conversations"');
+  const helper = migration.indexOf('create function private.is_conversation_member');
+
+  assert.ok(memberTable >= 0 && conversationPolicy > memberTable);
+  assert.ok(helper > memberTable && helper < conversationPolicy);
+  assert.match(migration, /grant execute on function private\.is_conversation_member\(uuid, uuid\) to authenticated/);
+});
