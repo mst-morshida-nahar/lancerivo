@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GigOrderForm } from "@/components/marketplace/gig-order-form";
 import { setGigStatusAction } from "@/app/actions/marketplace";
+import { ReportForm } from "@/components/marketplace/report-form";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -92,6 +93,12 @@ export default async function GigDetailPage({ params }: GigPageProps) {
             {gig.published_at ? <p className="job-published">Published {new Date(gig.published_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</p> : null}
             {gig.tags.length > 0 ? <div className="gig-tags gig-detail-tags">{gig.tags.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
             <div className="job-detail-copy"><h2>About this service</h2><p>{gig.description}</p></div>
+            {!isOwner ? (
+              <section className="moderation-report-targets">
+                <ReportForm targetType="gig" targetId={gig.id} label="Report this service"/>
+                <ReportForm targetType="profile" targetId={gig.freelancer_id} label="Report the freelancer profile"/>
+              </section>
+            ) : null}
             {isOwner ? (
               <section className="gig-owner-panel">
                 <div><p className="section-kicker">SELLER CONTROLS</p><h2>Manage your service</h2><p>Edit the service details and package pricing, or pause it while you are unavailable.</p></div>

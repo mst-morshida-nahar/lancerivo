@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ProposalForm } from "@/components/marketplace/proposal-form";
 import { reviewProposalAction, setJobStatusAction } from "@/app/actions/marketplace";
 import { ConversationStartForm } from "@/components/marketplace/conversation-start-form";
+import { ReportForm } from "@/components/marketplace/report-form";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Project Details", description: "Review project requirements and submit a proposal." };
@@ -67,6 +68,12 @@ export default async function JobDetailPage({ params, searchParams }: JobDetailP
           <h1>{job.title}</h1>
           <p className="job-published">Published {new Date(job.published_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</p>
           <div className="job-detail-copy"><h2>Project brief</h2><p>{job.description}</p></div>
+          {!isOwner ? (
+            <section className="moderation-report-targets">
+              <ReportForm targetType="job" targetId={job.id} label="Report this job"/>
+              <ReportForm targetType="profile" targetId={job.client_id} label="Report the client profile"/>
+            </section>
+          ) : null}
           {isOwner ? <section className="proposal-review-section">
             <div className="proposal-review-heading"><div><p className="section-kicker">CLIENT REVIEW</p><h2>Freelancer proposals</h2></div><div className="job-owner-actions"><span>{proposals.length} received</span><Link className="text-link" href={"/jobs/" + job.id + "/edit"}>Edit job <span aria-hidden="true">↗</span></Link></div></div>
             {proposals.length > 0 ? <div className="proposal-review-list">{proposals.map((proposal) => {
