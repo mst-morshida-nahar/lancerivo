@@ -112,7 +112,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
         {reportsError ? <p className="form-message form-message-error">The report queue could not be loaded.</p> : null}
         {reports.length > 0 ? (
           <div className="moderation-report-list">
-            {reports.filter((report) => isActiveModerationStatus(report.status)).map((report) => (
+            {reports.filter((report): report is ModerationReportRow & { status: "open" | "reviewing" } => isActiveModerationStatus(report.status)).map((report) => (
               <article className="moderation-report-card" key={report.id}>
                 <div className="moderation-report-card-header">
                   <div>
