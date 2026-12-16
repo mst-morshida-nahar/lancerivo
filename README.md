@@ -6,22 +6,24 @@ LANCERIVO is an international jobs + gigs marketplace. Clients can publish proje
 
 ## Current development status
 
-The first two implementation slices provide:
+The first three implementation slices provide:
 
 - A responsive, English-first public marketplace website.
-- Search navigation for `/jobs` and `/gigs`.
+- Search navigation for Jobs and Gigs.
 - Honest empty states: no fabricated job posts, gig listings, ratings, or user totals.
-- Cloudflare Workers deployment configuration through the OpenNext adapter.
+- Cloudflare Workers configuration through the OpenNext adapter.
 - Supabase browser/server client helpers and cookie-based session refresh.
-- Email/password signup and sign-in actions for client, freelancer, or both account types.
+- Email/password signup and sign-in for Client, Freelancer, or Both account types.
 - Email confirmation callback and server-verified protected dashboard.
-- Member profile editor with display name, handle, headline, country code, bio, skills, and portfolio URL.
-- Profile RLS policies and database-level field constraints.
+- Profile editor with display name, handle, headline, country code, bio, skills, and portfolio URL.
+- Jobs discovery and search, client job posting, proposal submission, and client proposal review workflows.
+- Proposal shortlist, accept, and reject actions; accepting one proposal automatically closes the job.
+- PostgreSQL Row-Level Security for profile, job, and proposal ownership boundaries.
 - GitHub Actions checks for unit tests, TypeScript, Next.js build, and Cloudflare build output.
 
-The application code is in place, but live registration and profile persistence are **not active yet**. A dedicated LANCERIVO Supabase project still needs to be created and connected. No other project is being reused.
+The application code and migrations are in place, but live registration, job posting, and proposal persistence are **not active yet**. A dedicated LANCERIVO Supabase project still needs to be created and connected. No other project is being reused, and no database migrations have been applied remotely.
 
-Jobs, proposals, gig listings, orders, messaging, moderation, and admin tools are still future slices. OAuth providers, password reset, and profile image uploads are not included in this authentication release.
+Gigs, service packages, orders, messaging, notifications, moderation, and admin tools remain future implementation slices. OAuth providers, password reset, and profile image uploads are not included yet.
 
 ## Stack
 
@@ -30,13 +32,13 @@ Jobs, proposals, gig listings, orders, messaging, moderation, and admin tools ar
 - Supabase Auth + PostgreSQL + Row-Level Security
 - Node.js 22
 
-Cloudflare currently recommends vinext for new Next.js Workers apps, but its own documentation marks vinext as beta. This project starts with the OpenNext adapter to prioritize the established Next.js deployment path while compatibility is evaluated.
+Cloudflare currently recommends vinext for new Next.js Workers apps, but its own documentation marks vinext as beta. This project starts with the OpenNext adapter to prioritize the established Next.js deployment path while compatibility is evaluated. OpenNext currently warns that Node.js middleware support on Cloudflare is experimental; cookie-based Supabase session refresh needs a runtime test on the actual Worker before production.
 
 ## Local development
 
 1. Install Node.js 22 and npm.
 2. Copy `.env.example` to `.env.local`.
-3. Add the LANCERIVO Supabase project URL and publishable key.
+3. Add the dedicated LANCERIVO Supabase project URL and publishable key.
 4. Set `NEXT_PUBLIC_APP_URL` to the deployed origin before enabling email confirmation.
 5. Install and run:
 
@@ -62,8 +64,11 @@ Apply migrations in timestamp order:
 
 1. `supabase/migrations/202612160001_profiles.sql`
 2. `supabase/migrations/202612160002_profile_details.sql`
+3. `supabase/migrations/202612160003_jobs_proposals.sql`
 
-The migrations create member profiles, signup profile creation, non-exposed trigger helpers, and Row-Level Security policies. Public profiles are readable by visitors; each signed-in member can also read and update their own private profile. Do not add a service-role key to browser-exposed environment variables.
+Migrations create member profiles, private trigger helpers, jobs, proposals, ownership rules, public job discovery, participant-only proposal access, and proposal state-transition constraints. An accepted proposal closes the job and a partial unique index prevents a second accepted proposal for the same job.
+
+Do not add a Supabase service-role key to browser-exposed environment variables. The database migrations have not been run against a live LANCERIVO project yet, so two-user RLS testing remains a release gate.
 
 ## Cloudflare preview and deployment
 
@@ -78,6 +83,6 @@ These commands require an authenticated Cloudflare account. `npm run deploy` is 
 
 - Jobs + Gigs hybrid marketplace.
 - One account can act as a client, freelancer, or both.
-- Payment processing, escrow, and commission collection are deferred to a later security/compliance phase.
+- Payment processing, escrow, wallet, withdrawals, and commission collection are deferred to a later security/compliance phase.
 - No fake marketplace inventory or fabricated social proof.
 - No paid resources or production deployment without explicit approval.

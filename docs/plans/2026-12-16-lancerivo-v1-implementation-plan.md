@@ -35,7 +35,7 @@
 - [x] Observe the missing-module failure before implementation.
 - [x] Add the utility and responsive public marketplace pages.
 - [x] Run focused tests: four pass.
-- [x] GitHub Actions validated unit tests, TypeScript, Next.js production build, and OpenNext/Cloudflare build on the foundation commit.
+- [x] GitHub Actions validated unit tests, TypeScript, Next.js production build, and OpenNext/Cloudflare build.
 
 ## Task 2: Authentication and member profile experience
 
@@ -45,29 +45,41 @@
 - validateSignUpInput accepts fullName, email, password, and accountType (client/freelancer/both) and returns field-level errors or normalized values.
 - validateSignInInput accepts email/password and preserves password characters exactly.
 - validateProfileInput normalizes handle/country code/skills and rejects invalid portfolio URL schemes.
-- signUpAction stores the chosen account type only as member profile metadata; it is never used to grant admin permissions.
+- signUpAction stores the chosen account type only as a member profile preference; it never grants admin permissions.
 - signInAction uses Supabase password auth; signOutAction clears the cookie-backed session.
 - updateProfileAction verifies getClaims() on the server and updates only the current member's row.
 - /auth/callback exchanges the one-time email confirmation code and allows only same-origin relative next paths.
 
 **Steps:**
 - [x] Write validation tests before implementation; observe missing-module test failure.
-- [x] Add signup/sign-in/profile validation and run the same six tests: all pass locally.
+- [x] Add signup/sign-in/profile validation and run six auth tests successfully.
 - [x] Add signup/sign-in forms, server actions, email confirmation callback, and protected dashboard/profile pages.
 - [x] Extend profile schema and RLS so owners can read private profiles and update their own allowed columns.
-- [ ] GitHub Actions must validate the full application after this commit.
-- [ ] Apply both profile migrations to a dedicated LANCERIVO Supabase project and verify signup, email callback, session refresh, profile update, and two-user RLS isolation. No dedicated project currently exists, so this live integration step remains blocked until one is created.
+- [x] GitHub Actions validated 10 total tests, TypeScript, Next.js production build, and OpenNext/Cloudflare build.
+- [ ] Apply profile migrations to a dedicated LANCERIVO Supabase project and verify signup, email callback, session refresh, profile update, and two-user RLS isolation.
 
 ## Task 3: Jobs and proposal workflow
 
-**Files:** Jobs/proposals migration, domain service modules, job detail/post-job/dashboard routes and tests.
+**Files:** `src/lib/marketplace/marketplace-validation.mjs`, validation tests and declaration file; `src/app/actions/marketplace.ts`; jobs listing, posting, and dynamic detail routes; Job/Proposal forms; jobs/proposals migration; dashboard CTA; jobs/proposal styles.
 
-- Only the client owner may create/update/close a job.
-- Public discovery returns open and published jobs.
-- Authenticated freelancers submit proposals only to open jobs.
-- Proposals are visible only to their author and owning client.
-- Test listing visibility, owner-only writes, closed-job proposal rejection and cross-account access denial.
-- Commit: feat: add jobs and proposals.
+**Interfaces and behavior:**
+- validateJobInput normalizes a project title, description, category, fixed/hourly budget range, three-letter currency, and remote/onsite/hybrid workplace.
+- validateProposalInput accepts a cover letter, proposed budget, and integer delivery estimate.
+- createJobAction verifies claims, checks Client/Both profile type, and inserts a job owned by the authenticated member.
+- Public discovery reads open jobs only; the job owner can also read their own closed job.
+- submitProposalAction verifies claims, requires Freelancer/Both profile type, rejects own-job applications, and inserts a proposal for an open job.
+- Proposal reads are restricted to the applicant and the owning client.
+- A client may shortlist, accept, or reject a submitted/shortlisted proposal; a freelancer may withdraw their own active proposal.
+- A database trigger enforces valid proposal status transitions. A partial unique index allows at most one accepted proposal per job, and acceptance closes the job.
+- Job owner can close their own open job.
+
+**Steps:**
+- [x] Write four job/proposal validation tests before implementation; observe expected missing-module failure.
+- [x] Add validation implementation; same four tests pass locally.
+- [x] Add jobs/proposals SQL migration with RLS, ownership, unique acceptance, and status transition rules.
+- [x] Add public job listing, posting form, job detail, proposal submission, client review actions, and dashboard link.
+- [ ] GitHub Actions must validate all 14 tests, TypeScript, Next.js production build, and OpenNext/Cloudflare build after this task commit.
+- [ ] Apply migration 003 to the dedicated LANCERIVO Supabase project and verify client/freelancer actions, closed-job rejection, proposal privacy, acceptance/auto-close, and two-user RLS isolation.
 
 ## Task 4: Gigs and order lifecycle
 

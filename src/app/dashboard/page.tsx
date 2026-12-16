@@ -39,9 +39,14 @@ export default async function DashboardPage() {
             <h1>Welcome back,<br /><span>{member?.display_name ?? "LANCERIVO member"}.</span></h1>
             <p>Keep your profile current while the marketplace tools come online.</p>
           </div>
-          <form action={signOutAction}>
-            <button className="button button-outline" type="submit">Sign out</button>
-          </form>
+          <div className="dashboard-actions">
+            {member?.account_type === "client" || member?.account_type === "both" ? (
+              <Link className="button button-dark" href="/jobs/new">Post a job <span aria-hidden="true">↗</span></Link>
+            ) : null}
+            <form action={signOutAction}>
+              <button className="button button-outline" type="submit">Sign out</button>
+            </form>
+          </div>
         </div>
         <div className="dashboard-grid">
           <article className="dashboard-profile-panel">
@@ -56,7 +61,7 @@ export default async function DashboardPage() {
           <article className="dashboard-next-panel">
             <span className="dashboard-card-index">01 / PROJECTS</span>
             <h2>Find your next opportunity.</h2>
-            <p>Explore the jobs area and return as live client projects are published.</p>
+            <p>Explore open jobs and submit a proposal when a project fits your skills.</p>
             <Link className="text-link" href="/jobs">Explore jobs <span aria-hidden="true">→</span></Link>
           </article>
           <article className="dashboard-next-panel dashboard-next-panel-lime">
@@ -66,7 +71,7 @@ export default async function DashboardPage() {
             <Link className="text-link" href="/gigs">Explore services <span aria-hidden="true">→</span></Link>
           </article>
         </div>
-        <p className="dashboard-note">Your account is connected. Job applications, gig orders, messaging, and payments are not active in this release yet.</p>
+        <p className="dashboard-note">Job posting and proposals require the LANCERIVO database to be connected. Gig orders, messaging, and payments are not active in this release yet.</p>
       </div>
     </section>
   );
