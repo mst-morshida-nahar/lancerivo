@@ -43,6 +43,10 @@ export default async function DashboardPage() {
             {member?.account_type === "client" || member?.account_type === "both" ? (
               <Link className="button button-dark" href="/jobs/new">Post a job <span aria-hidden="true">↗</span></Link>
             ) : null}
+            {member?.account_type === "freelancer" || member?.account_type === "both" ? (
+              <Link className="button button-accent" href="/gigs/new">Publish a service <span aria-hidden="true">↗</span></Link>
+            ) : null}
+            <Link className="button button-outline" href="/orders">My orders</Link>
             <form action={signOutAction}>
               <button className="button button-outline" type="submit">Sign out</button>
             </form>
@@ -67,11 +71,12 @@ export default async function DashboardPage() {
           <article className="dashboard-next-panel dashboard-next-panel-lime">
             <span className="dashboard-card-index">02 / SERVICES</span>
             <h2>Discover specialist services.</h2>
-            <p>Browse the service catalogue as freelancers publish their first offers.</p>
+            <p>Browse fixed-price packages or manage the services you publish as a freelancer.</p>
             <Link className="text-link" href="/gigs">Explore services <span aria-hidden="true">→</span></Link>
+            {member?.account_type === "freelancer" || member?.account_type === "both" ? <Link className="text-link" href="/dashboard/gigs">Manage my services <span aria-hidden="true">→</span></Link> : null}
           </article>
         </div>
-        <p className="dashboard-note">Job posting and proposals require the LANCERIVO database to be connected. Gig orders, messaging, and payments are not active in this release yet.</p>
+        <p className="dashboard-note">Jobs, proposals, service packages, and order workflow require the dedicated LANCERIVO database to be connected. Messaging, payments, escrow, and payouts are not active in this release yet.</p>
       </div>
     </section>
   );

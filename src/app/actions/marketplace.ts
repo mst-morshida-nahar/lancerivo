@@ -6,6 +6,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AuthActionState } from "@/lib/auth/action-state";
 import { validateJobInput, validateProposalInput } from "@/lib/marketplace/marketplace-validation.mjs";
 import { mapJobRecordForInsert, mapProposalRecordForInsert } from "@/lib/marketplace/persistence.mjs";
+import { validateGigInput, validateGigOrderInput, validateOrderDeliveryInput, canTransitionGigOrder } from "@/lib/marketplace/gigs-validation.mjs";
+import { mapGigRecordForInsert, mapGigPackageRecordsForInsert, mapGigOrderRecordForInsert, mapOrderDeliveryRecordForInsert } from "@/lib/marketplace/gigs-persistence.mjs";
 
 function formValue(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -177,4 +179,304 @@ export async function updateJobAction(
   revalidatePath("/jobs");
   revalidatePath(jobUrl);
   redirect(jobUrl);
+}
+
+
+const GIG_PACKAGE_TIERS = ["basic", "standard", "premium"] as const;
+
+function readGigFormValues(formData: FormData) {
+  const packages = GIG_PACKAGE_TIERS.flatMap((tier) => {
+    const prefix = "package" + tier[0].toUpperCase() + tier.slice(1);
+    const title = formValue(formData, prefix + "Title");
+    const description = formValue(formData, prefix + "Description");
+    const price = formValue(formData, prefix + "Price");
+    const deliveryDays = formValue(formData, prefix + "DeliveryDays");
+    const revisions = formValue(formData, prefix + "Revisions");
+    const currency = formValue(formData, prefix + "Currency") || "USD";
+    if (![title, description, price, deliveryDays, revisions].some((value) => value.trim().length > 0)) return [];
+    return [{ tier, title, description, price, currency, deliveryDays, revisions }];
+  });
+
+  return {
+    title: formValue(formData, "title"),
+    description: formValue(formData, "description"),
+    category: formValue(formData, "category"),
+    tags: formValue(formData, "tags"),
+    packages,
+  };
+}
+
+async function saveGigPackages(
+  supabase: NonNullable<Awaited<ReturnType<typeof createSupabaseServerClient>>>,
+  gigId: string,
+  packages: NonNullable<ReturnType<typeof validateGigInput>["values"]>["packages"],
+) {
+  const { data: currentPackages, error: currentError } = await supabase
+    .from("gig_packages")
+    .select("id,tier")
+    .eq("gig_id", gigId);
+
+  if (currentError) return currentError;
+
+  const existingByTier = new Map((currentPackages ?? []).map((item) => [item.tier, item.id]));
+  const writes = await Promise.all(packages.map(async (item) => {
+    const existingId = existingByTier.get(item.tier);
+    if (existingId) {
+      return supabase.from("gig_packages").update({
+        title: item.title,
+        description: item.description,
+        price: item.price,
+        currency: item.currency,
+        delivery_days: item.deliveryDays,
+        revisions: item.revisions,
+        is_active: true,
+      }).eq("id", existingId);
+    }
+
+    return supabase.from("gig_packages").insert(
+      mapGigPackageRecordsForInsert(gigId, [item])[0],
+    );
+  }));
+
+  const activeTiers = new Set(packages.map((item) => item.tier));
+  const inactiveTiers = GIG_PACKAGE_TIERS.filter((tier) => !activeTiers.has(tier));
+  const deactivate = inactiveTiers.length > 0
+    ? await supabase.from("gig_packages").update({ is_active: false }).eq("gig_id", gigId).in("tier", [...inactiveTiers])
+    : null;
+
+  return writes.find((item) => item.error)?.error ?? deactivate?.error ?? null;
+}
+
+export async function createGigAction(
+  _previousState: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  const validation = validateGigInput(readGigFormValues(formData));
+  if (!validation.values) {
+    return { status: "error", message: "Please review the service and package details.", fieldErrors: validation.errors };
+  }
+
+  const member = await getVerifiedMember();
+  if (!member.supabase) return { status: "error", message: "The marketplace database is not connected yet." };
+  if (!member.userId) return { status: "error", message: "Sign in before publishing a service." };
+  if (member.accountType !== "freelancer" && member.accountType !== "both") {
+    return { status: "error", message: "A freelancer or dual-role account is required to publish services." };
+  }
+
+  const { data: gig, error } = await member.supabase
+    .from("gigs")
+    .insert(mapGigRecordForInsert(member.userId, validation.values))
+    .select("id")
+    .single();
+
+  if (error || !gig) {
+    return { status: "error", message: "We could not create this service. Refresh and try again." };
+  }
+
+  const packageError = await saveGigPackages(member.supabase, gig.id, validation.values.packages);
+  if (packageError) {
+    return {
+      status: "error",
+      message: "Your service draft was saved, but its packages could not be completed. Open My Gigs to finish it.",
+    };
+  }
+
+  const { error: publishError } = await member.supabase
+    .from("gigs")
+    .update({ status: "published" })
+    .eq("id", gig.id);
+
+  if (publishError) {
+    return { status: "error", message: "Your service draft is saved, but it could not be published yet. Review its packages and try again." };
+  }
+
+  revalidatePath("/gigs");
+  revalidatePath("/dashboard/gigs");
+  redirect("/gigs/" + gig.id);
+}
+
+export async function updateGigAction(
+  _previousState: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  const gigId = formValue(formData, "gigId");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(gigId)) {
+    return { status: "error", message: "This service link is invalid." };
+  }
+
+  const validation = validateGigInput(readGigFormValues(formData));
+  if (!validation.values) {
+    return { status: "error", message: "Please review the service and package details.", fieldErrors: validation.errors };
+  }
+
+  const member = await getVerifiedMember();
+  if (!member.supabase || !member.userId) return { status: "error", message: "Sign in again before editing this service." };
+
+  const { data: gig, error } = await member.supabase
+    .from("gigs")
+    .update({
+      title: validation.values.title,
+      description: validation.values.description,
+      category: validation.values.category,
+      tags: validation.values.tags,
+    })
+    .eq("id", gigId)
+    .select("id")
+    .maybeSingle();
+
+  if (error || !gig) {
+    return { status: "error", message: "Only the original freelancer can edit this service." };
+  }
+
+  const packageError = await saveGigPackages(member.supabase, gigId, validation.values.packages);
+  if (packageError) {
+    return { status: "error", message: "Service details were saved, but some package changes failed. Review your packages and save again." };
+  }
+
+  revalidatePath("/gigs");
+  revalidatePath("/gigs/" + gigId);
+  revalidatePath("/dashboard/gigs");
+  redirect("/gigs/" + gigId);
+}
+
+export async function setGigStatusAction(formData: FormData): Promise<void> {
+  const gigId = formValue(formData, "gigId");
+  const status = formValue(formData, "status");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(gigId)) redirect("/dashboard/gigs");
+  if (status !== "published" && status !== "paused") redirect("/gigs/" + gigId);
+
+  const member = await getVerifiedMember();
+  if (!member.supabase || !member.userId) redirect("/sign-in");
+
+  const { data, error } = await member.supabase
+    .from("gigs")
+    .update({ status })
+    .eq("id", gigId)
+    .select("id")
+    .maybeSingle();
+
+  if (error || !data) redirect("/gigs/" + gigId + "?error=status-update-failed");
+  revalidatePath("/gigs");
+  revalidatePath("/dashboard/gigs");
+  revalidatePath("/gigs/" + gigId);
+  redirect("/dashboard/gigs");
+}
+
+export async function createGigOrderAction(formData: FormData): Promise<void> {
+  const packageId = formValue(formData, "packageId");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(packageId)) {
+    redirect("/gigs?error=invalid-package");
+  }
+
+  const validation = validateGigOrderInput({ buyerBrief: formValue(formData, "buyerBrief") });
+  if (!validation.values) redirect("/gigs?error=invalid-order-brief");
+
+  const member = await getVerifiedMember();
+  if (!member.supabase || !member.userId) redirect("/sign-in");
+  if (member.accountType !== "client" && member.accountType !== "both") redirect("/profile?error=client-account-required");
+
+  const { data: packageItem } = await member.supabase
+    .from("gig_packages")
+    .select("id,gig_id")
+    .eq("id", packageId)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  if (!packageItem) redirect("/gigs?error=package-unavailable");
+
+  const { data: gig } = await member.supabase
+    .from("gigs")
+    .select("id,status,freelancer_id")
+    .eq("id", packageItem.gig_id)
+    .eq("status", "published")
+    .maybeSingle();
+
+  if (!gig || gig.freelancer_id === member.userId) redirect("/gigs?error=package-unavailable");
+
+  const { data: order, error } = await member.supabase
+    .from("gig_orders")
+    .insert(mapGigOrderRecordForInsert(member.userId, gig.id, packageId, validation.values))
+    .select("id")
+    .single();
+
+  if (error || !order) redirect("/gigs/" + gig.id + "?error=order-create-failed");
+  revalidatePath("/orders");
+  redirect("/orders/" + order.id);
+}
+
+export async function updateGigOrderStatusAction(formData: FormData): Promise<void> {
+  const orderId = formValue(formData, "orderId");
+  const nextStatus = formValue(formData, "status");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId)) redirect("/orders");
+  const allowedStatuses = ["accepted", "in_progress", "revision_requested", "completed", "cancelled"];
+  if (!allowedStatuses.includes(nextStatus)) redirect("/orders/" + orderId);
+
+  const member = await getVerifiedMember();
+  if (!member.supabase || !member.userId) redirect("/sign-in");
+
+  const { data: order } = await member.supabase
+    .from("gig_orders")
+    .select("id,buyer_id,seller_id,status")
+    .eq("id", orderId)
+    .maybeSingle();
+
+  if (!order) redirect("/orders?error=order-not-found");
+  const actor = order.seller_id === member.userId ? "seller" : order.buyer_id === member.userId ? "buyer" : null;
+  if (!actor || !canTransitionGigOrder(order.status, nextStatus, actor)) {
+    redirect("/orders/" + orderId + "?error=invalid-transition");
+  }
+
+  const { data, error } = await member.supabase
+    .from("gig_orders")
+    .update({ status: nextStatus })
+    .eq("id", orderId)
+    .select("id")
+    .maybeSingle();
+
+  if (error || !data) redirect("/orders/" + orderId + "?error=update-failed");
+  revalidatePath("/orders");
+  revalidatePath("/orders/" + orderId);
+  redirect("/orders/" + orderId);
+}
+
+export async function submitOrderDeliveryAction(
+  _previousState: AuthActionState,
+  formData: FormData,
+): Promise<AuthActionState> {
+  const orderId = formValue(formData, "orderId");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(orderId)) {
+    return { status: "error", message: "This order link is invalid." };
+  }
+
+  const validation = validateOrderDeliveryInput({ message: formValue(formData, "message") });
+  if (!validation.values) {
+    return { status: "error", message: "Please add a complete delivery note.", fieldErrors: validation.errors };
+  }
+
+  const member = await getVerifiedMember();
+  if (!member.supabase || !member.userId) {
+    return { status: "error", message: "Sign in again before sending a delivery." };
+  }
+
+  const { data: order } = await member.supabase
+    .from("gig_orders")
+    .select("id,seller_id,status")
+    .eq("id", orderId)
+    .maybeSingle();
+
+  if (!order || order.seller_id !== member.userId || !["in_progress", "revision_requested"].includes(order.status)) {
+    return { status: "error", message: "Only the seller can deliver an order that is in progress or awaiting a revision." };
+  }
+
+  const { error } = await member.supabase
+    .from("order_deliveries")
+    .insert(mapOrderDeliveryRecordForInsert(orderId, member.userId, validation.values));
+
+  if (error) {
+    return { status: "error", message: "We could not submit this delivery. Refresh the order and try again." };
+  }
+
+  revalidatePath("/orders");
+  revalidatePath("/orders/" + orderId);
+  return { status: "success", message: "Your delivery has been submitted to the buyer." };
 }

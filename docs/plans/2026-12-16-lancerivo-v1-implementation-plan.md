@@ -85,15 +85,28 @@
 
 ## Task 4: Gigs and order lifecycle
 
-**Files:** Gigs/orders migration, domain services, gig detail/create and buyer/seller views.
+**Files:** `src/lib/marketplace/gigs-validation.mjs` and tests; `src/lib/marketplace/gigs-persistence.mjs` and tests; gigs/orders migration; Gig package form; public service routes; seller service management; buyer/seller order pages; order delivery form; marketplace actions; dashboard CTAs.
 
-- Freelancer owner controls gig/package mutations.
-- Order stores an immutable snapshot of agreed package content and price.
-- Buyer and seller are the only readers of an order.
-- State values: requested, accepted, in_progress, delivered, revision_requested, completed, cancelled.
-- No payment status or escrow balance in v1.
-- Test package ownership, snapshot immutability, participant access and invalid transitions.
-- Commit: feat: add gigs and order workflow.
+**Interfaces and behavior:**
+- validateGigInput normalizes a service title, scope, category, search tags, and 1–3 package tiers. Basic is required; Standard and Premium are optional.
+- Each package has a title, included scope, fixed price/currency, delivery days, and revision allowance.
+- validateGigOrderInput requires a useful buyer brief; validateOrderDeliveryInput validates a seller delivery note.
+- Persistence helpers map authenticated seller/buyer IDs into explicit PostgreSQL columns; order snapshots are created by a database trigger, not trusted form input.
+- createGigAction creates a draft listing, saves its packages, then publishes only when an active Basic package exists.
+- A freelancer owner can edit service details/packages and pause or republish their listing.
+- Public service discovery returns published gigs and active packages only.
+- A Client/Both member can request an order on an active package. The database snapshots the service, tier, scope, fixed price, currency, delivery estimate, and revisions so later seller edits cannot rewrite an existing agreement.
+- Orders are readable only by their buyer and seller. The seller can accept, start work, cancel, and submit deliveries. A buyer can cancel a request, request a revision, or complete a delivered order.
+- Delivery entries are append-only and numbered sequentially. A submitted delivery moves the order into delivered; a buyer revision request returns it to revision_requested.
+- No payment status, escrow balance, payout, withdrawal, or commission exists in this release.
+
+**Steps:**
+- [x] Write gig validation, order-transition, and persistence mapping tests before implementation; GitHub Actions observed the expected missing-module failure.
+- [x] Add validation and persistence helpers; GitHub Actions validated the same test suite after implementation.
+- [x] Add Gigs/Orders schema with RLS, package-tier uniqueness, immutable order snapshots, status-transition guard, and append-only delivery history.
+- [x] Add public gig discovery, freelancer create/edit/manage flows, buyer order requests, buyer/seller order views, and delivery workflow.
+- [ ] GitHub Actions must validate the complete test suite, TypeScript, Next.js production build, and OpenNext/Cloudflare build after the Phase 4 changes.
+- [ ] Apply migration 004 to the dedicated LANCERIVO Supabase project and verify seller/buyer isolation, package snapshot immutability, order transitions, append-only deliveries, and two-user RLS isolation.
 
 ## Task 5: Messaging, notifications, moderation and hardening
 
