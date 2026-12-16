@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { OrderDeliveryForm } from "@/components/marketplace/order-delivery-form";
 import { updateGigOrderStatusAction } from "@/app/actions/marketplace";
+import { ConversationStartForm } from "@/components/marketplace/conversation-start-form";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -104,7 +105,10 @@ export default async function OrderDetailPage({ params, searchParams }: OrderPag
             <h1>{order.gig_title_snapshot}</h1>
             <p>{isBuyer ? "You are the buyer" : "You are the seller"} · Requested {new Date(order.created_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</p>
           </div>
-          <span className={"gig-status gig-status-" + order.status}>{order.status.replace("_", " ")}</span>
+          <div className="order-heading-actions">
+            <span className={"gig-status gig-status-" + order.status}>{order.status.replace("_", " ")}</span>
+            <ConversationStartForm gigOrderId={order.id} label="Message participant"/>
+          </div>
         </div>
 
         <div className="order-detail-grid">

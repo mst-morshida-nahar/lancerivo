@@ -5,8 +5,18 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function SiteHeader() {
   const supabase = await createSupabaseServerClient();
-  const { data } = supabase ? await supabase.auth.getClaims() : { data: null };
-  const isAuthenticated = typeof data?.claims?.sub === "string";
+  const { data: claimsData } = supabase ? await supabase.auth.getClaims() : { data: null };
+  const userId = typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : null;
+  const isAuthenticated = userId !== null;
+
+  let unreadCount = 0;
+  if (supabase && userId) {
+    const { count } = await supabase
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .is("read_at", null);
+    unreadCount = count ?? 0;
+  }
 
   return (
     <header className="site-header">
@@ -21,6 +31,10 @@ export async function SiteHeader() {
           <Link className="header-text-link" href="/jobs">Browse marketplace</Link>
           {isAuthenticated ? (
             <>
+              <Link className="header-text-link header-utility-link" href="/messages">Messages</Link>
+              <Link className="header-text-link header-utility-link" href="/notifications">
+                Alerts{unreadCount > 0 ? <span className="header-unread-count">{unreadCount > 9 ? "9+" : unreadCount}</span> : null}
+              </Link>
               <Link className="button button-dark button-small" href="/dashboard">Dashboard</Link>
               <form action={signOutAction} className="header-signout">
                 <button type="submit">Sign out</button>
@@ -43,6 +57,8 @@ export async function SiteHeader() {
             <Link href="/#how-it-works">How it works</Link>
             {isAuthenticated ? (
               <>
+                <Link href="/messages">Messages</Link>
+                <Link href="/notifications">Alerts {unreadCount > 0 ? "(" + unreadCount + ")" : ""}</Link>
                 <Link href="/dashboard">Dashboard</Link>
                 <form action={signOutAction}><button className="mobile-signout" type="submit">Sign out</button></form>
               </>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProposalForm } from "@/components/marketplace/proposal-form";
 import { reviewProposalAction, setJobStatusAction } from "@/app/actions/marketplace";
+import { ConversationStartForm } from "@/components/marketplace/conversation-start-form";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Project Details", description: "Review project requirements and submit a proposal." };
@@ -29,6 +30,16 @@ export default async function JobDetailPage({ params, searchParams }: JobDetailP
 
   let proposals: ProposalRecord[] = [];
   let applicantProfiles: Record<string, { display_name: string; handle: string | null; headline: string | null }> = {};
+  let myProposal: ProposalRecord | null = null;
+  if (userId && !isOwner && (accountType === "freelancer" || accountType === "both")) {
+    const { data: ownProposal } = await supabase
+      .from("proposals")
+      .select("id,freelancer_id,cover_letter,proposed_budget,estimated_days,status,created_at")
+      .eq("job_id", job.id)
+      .eq("freelancer_id", userId)
+      .maybeSingle();
+    myProposal = (ownProposal ?? null) as ProposalRecord | null;
+  }
   if (isOwner) {
     const { data } = await supabase.from("proposals").select("id,freelancer_id,cover_letter,proposed_budget,estimated_days,status,created_at").eq("job_id", job.id).order("created_at", { ascending: true });
     proposals = (data ?? []) as ProposalRecord[];
@@ -65,11 +76,14 @@ export default async function JobDetailPage({ params, searchParams }: JobDetailP
                 <div className="proposal-card-heading"><div><strong>{profile?.display_name ?? "Freelancer"}</strong>{profile?.handle ? <span>@{profile.handle}</span> : null}{profile?.headline ? <p>{profile.headline}</p> : null}</div><span className={"proposal-status proposal-status-" + proposal.status}>{proposal.status.replace("_", " ")}</span></div>
                 <p className="proposal-letter">{proposal.cover_letter}</p>
                 <div className="proposal-card-facts"><span>{formatMoney(Number(proposal.proposed_budget), job.currency)}</span><span>{proposal.estimated_days} day estimate</span></div>
-                {canReview ? <div className="proposal-decision-actions">
+                <div className="proposal-decision-actions">
+                  {proposal.status === "submitted" || proposal.status === "shortlisted" || proposal.status === "accepted" ? <ConversationStartForm proposalId={proposal.id} label="Message freelancer" compact/> : null}
+                  {canReview ? <>
                   <form action={reviewProposalAction}><input type="hidden" name="proposalId" value={proposal.id}/><button type="submit" name="decision" value="shortlisted" className="button button-outline">Shortlist</button></form>
                   <form action={reviewProposalAction}><input type="hidden" name="proposalId" value={proposal.id}/><button type="submit" name="decision" value="rejected" className="button button-outline">Reject</button></form>
                   <form action={reviewProposalAction}><input type="hidden" name="proposalId" value={proposal.id}/><button type="submit" name="decision" value="accepted" className="button button-accent">Accept proposal ↗</button></form>
-                </div> : null}
+                </> : null}
+                </div>
               </article>;
             })}</div> : <div className="proposal-empty"><p>No proposals have been submitted yet. Freelancers can respond while this job is open.</p></div>}
             {job.status === "open" ? <form action={setJobStatusAction}><input type="hidden" name="jobId" value={job.id}/><input type="hidden" name="status" value="closed"/><button className="button button-outline" type="submit">Close job</button></form> : proposals.some((proposal) => proposal.status === "accepted") ? <p className="job-closed-note">A proposal has been accepted and this job is complete. It cannot be reopened.</p> : <form action={setJobStatusAction}><input type="hidden" name="jobId" value={job.id}/><input type="hidden" name="status" value="open"/><button className="button button-outline" type="submit">Reopen job</button></form>}
@@ -77,7 +91,7 @@ export default async function JobDetailPage({ params, searchParams }: JobDetailP
         </article>
         <aside className="job-detail-sidebar"><div className="job-budget-panel">
           <p className="section-kicker">PROJECT BUDGET</p><strong>{formatMoney(Number(job.budget_min), job.currency)} – {formatMoney(Number(job.budget_max), job.currency)}</strong><span>{job.budget_type === "hourly" ? "Hourly range" : "Fixed-price range"}</span><div className="job-budget-divider"></div>
-          {job.status === "open" && !isOwner ? accountType === "freelancer" || accountType === "both" ? <div className="proposal-form-block"><h2>Send a proposal</h2><p>Tell the client how you will deliver this project.</p><ProposalForm jobId={job.id} currency={job.currency}/></div> : userId ? <p className="job-sidebar-note">A freelancer or dual-role account is required to submit a proposal. <Link href="/profile">Update your profile</Link>.</p> : <div className="proposal-form-block"><h2>Interested in this project?</h2><p>Sign in with a freelancer account to send your proposal.</p><Link className="button button-dark" href="/sign-in">Sign in to apply ↗</Link></div> : job.status === "closed" ? <p className="job-sidebar-note">This project is no longer accepting proposals.</p> : <p className="job-sidebar-note">This is your job post. Review proposals from the client panel.</p>}
+          {!isOwner && myProposal && (myProposal.status === "submitted" || myProposal.status === "shortlisted" || myProposal.status === "accepted") ? <div className="proposal-form-block"><h2>Your proposal is in.</h2><p>Status: {myProposal.status.replace("_", " ")}. Continue the discussion directly with the client.</p><ConversationStartForm proposalId={myProposal.id} label="Message client"/></div> : job.status === "open" && !isOwner ? accountType === "freelancer" || accountType === "both" ? <div className="proposal-form-block"><h2>Send a proposal</h2><p>Tell the client how you will deliver this project.</p><ProposalForm jobId={job.id} currency={job.currency}/></div> : userId ? <p className="job-sidebar-note">A freelancer or dual-role account is required to submit a proposal. <Link href="/profile">Update your profile</Link>.</p> : <div className="proposal-form-block"><h2>Interested in this project?</h2><p>Sign in with a freelancer account to send your proposal.</p><Link className="button button-dark" href="/sign-in">Sign in to apply ↗</Link></div> : job.status === "closed" ? <p className="job-sidebar-note">This project is no longer accepting proposals.</p> : <p className="job-sidebar-note">This is your job post. Review proposals from the client panel.</p>}
         </div></aside>
       </div>
     </div></section>
