@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AuthUnavailable } from "@/components/auth/auth-unavailable";
 import { ModerationReviewForm } from "@/components/marketplace/moderation-review-form";
+import { isActiveModerationStatus } from "@/lib/marketplace/moderation-validation.mjs";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -111,7 +112,7 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
         {reportsError ? <p className="form-message form-message-error">The report queue could not be loaded.</p> : null}
         {reports.length > 0 ? (
           <div className="moderation-report-list">
-            {reports.map((report) => (
+            {reports.filter((report) => isActiveModerationStatus(report.status)).map((report) => (
               <article className="moderation-report-card" key={report.id}>
                 <div className="moderation-report-card-header">
                   <div>

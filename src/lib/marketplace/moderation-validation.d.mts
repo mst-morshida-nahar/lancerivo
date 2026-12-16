@@ -1,3 +1,6 @@
+export type ActiveModerationStatus = "open" | "reviewing";
+export function isActiveModerationStatus(value: string): value is ActiveModerationStatus;
+
 export interface ModerationValidationResult<T> {
   values: T | null;
   errors: Record<string, string>;

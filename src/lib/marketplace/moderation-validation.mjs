@@ -12,6 +12,10 @@ function result(values, errors) {
   return { values: Object.keys(errors).length === 0 ? values : null, errors };
 }
 
+export function isActiveModerationStatus(value) {
+  return value === 'open' || value === 'reviewing';
+}
+
 export function validateModerationReportInput(input = {}) {
   const targetType = textValue(input.targetType).toLowerCase();
   const targetId = textValue(input.targetId);

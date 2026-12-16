@@ -8,6 +8,10 @@ import {
   validateModerationReportInput,
   validateModerationReviewInput,
 } from "@/lib/marketplace/moderation-validation.mjs";
+import {
+  mapModerationReportForInsert,
+  mapModerationReviewForUpdate,
+} from "@/lib/marketplace/moderation-persistence.mjs";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -55,13 +59,7 @@ export async function submitModerationReportAction(
 
   const { error } = await member.supabase
     .from("moderation_reports")
-    .insert({
-      reporter_id: member.userId,
-      target_type: validation.values.targetType,
-      target_id: validation.values.targetId,
-      reason: validation.values.reason,
-      details: validation.values.details,
-    });
+    .insert(mapModerationReportForInsert(member.userId, validation.values));
 
   if (error?.code === "23505") {
     return { status: "error", message: "You already have an active report for this item. You can follow its status in the Admin report history." };
@@ -91,11 +89,12 @@ export async function reviewModerationReportAction(formData: FormData): Promise<
   const { data: adminState, error: adminError } = await member.supabase.rpc("is_current_admin");
   if (adminError || adminState !== true) redirect("/dashboard?error=admin-access-required");
 
+  const review = mapModerationReviewForUpdate(validation.values);
   const { error } = await member.supabase.rpc("review_moderation_report", {
     p_report_id: reportId,
-    p_decision: validation.values.decision,
-    p_action: validation.values.action,
-    p_resolution_note: validation.values.resolutionNote,
+    p_decision: review.status,
+    p_action: review.action,
+    p_resolution_note: review.resolution_note,
   });
 
   if (error) redirect("/admin?error=review-failed");
