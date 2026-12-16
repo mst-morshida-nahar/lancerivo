@@ -119,3 +119,23 @@ The first slice provides the public brand shell, working Jobs/Gigs search URL na
 - Do not create paid resources, upgrade plans, enable paid add-ons, or deploy production without explicit approval.
 - Supabase free-tier pause/backup limitations must be considered before a public production launch.
 - Domain availability and trademark clearance are separate checks; this specification does not claim lancerivo.com is available or legally cleared.
+
+
+## 10. Messaging and notification implementation decisions
+
+- A conversation is attached to exactly one existing proposal or gig order. A proposal already links the conversation to its job; an order links it to its purchased service.
+- v1 does not create unrestricted member-to-member direct messages.
+- Each conversation has exactly two participants, derived from its proposal or order by a database trigger. The caller must be one of those participants; clients cannot add arbitrary members.
+- Messages are append-only. Only conversation participants can read them, and only a participant can send a message as their own authenticated identity.
+- Starting a conversation is idempotent for its context: one conversation per proposal and one per gig order.
+- In-app notifications are created atomically by database triggers for new proposals, proposal status changes, new orders, order status changes, and new messages.
+- A notification is visible only to its recipient. The recipient may mark it read; members cannot create, retarget, or delete notifications directly.
+- v1 messaging notifications are in-app only. Email alerts, push notifications, standalone direct messages, file attachments, and message editing are deferred.
+
+## 11. Admin moderation implementation decisions
+
+- Admin access is represented by a server/database-owned private role record, never by profile fields or user-editable auth metadata.
+- The application must fail closed when an admin role cannot be verified.
+- Reports cover jobs, gigs, and member profiles. Reporter access is limited to their own reports; admins can review and resolve all reports.
+- Moderator decisions and listing/account status changes append audit records. Audit entries are immutable to normal clients.
+- The initial administrator is provisioned manually by a trusted database owner after the LANCERIVO Supabase project exists; no public signup path may grant admin access.

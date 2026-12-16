@@ -108,16 +108,46 @@
 - [x] GitHub Actions validated 28 tests, TypeScript, Next.js production build, and OpenNext/Cloudflare build on commit 2156e83beb348c4490c79b3045dea610b5544cad.
 - [ ] Apply migration 004 to the dedicated LANCERIVO Supabase project and verify seller/buyer isolation, package snapshot immutability, order transitions, append-only deliveries, and two-user RLS isolation.
 
-## Task 5: Messaging, notifications, moderation and hardening
+## Task 5: Private messaging and in-app notifications
 
-**Files:** Messaging, notification, moderation and audit migrations; services; dashboards; admin routes; CI and deployment docs.
+**Files:** `src/lib/marketplace/messaging-validation.mjs` and tests; message persistence helpers and tests; `src/app/actions/messaging.ts`; `supabase/migrations/202612160005_messaging_notifications.sql`; message start form; inbox/thread pages; notifications page; header links; proposal and order conversation entry points; styles.
 
-- Conversation members only can read/send messages.
-- Notifications are recipient-only.
-- Moderation requires a server-verified admin role outside user-editable metadata.
-- Consequential moderation actions append audit records.
-- Test non-member denial, recipient isolation, admin denial, audit append-only behavior and backup/restore.
-- Commit: feat: add messaging and marketplace moderation.
+**Interfaces and behavior:**
+- A conversation is linked to exactly one proposal or gig order. There is no standalone direct-message path in v1.
+- A database trigger derives exactly two participants from the proposal (job client and proposal freelancer) or order (buyer and seller). The authenticated caller must be one of them.
+- One conversation exists per proposal or order. Repeated starts return the existing conversation.
+- Messages are append-only, have a body of 1–4,000 characters, and are readable only by conversation members. Sender identity is derived from verified claims and database policy.
+- Database triggers create in-app notifications for proposal submission/status changes, order creation/status changes, and new messages. Notifications are readable only by the recipient; only the recipient may set read_at.
+- Message and notification access is enforced by RLS, not only page/action checks.
+
+**Steps:**
+- [ ] Write message/context validation, persistence mapping, and migration security tests first; observe expected failure.
+- [ ] Implement message validation and persistence mapping helpers; verify targeted tests and full suite.
+- [ ] Add conversation, participant, message, and notification tables with RLS and private trigger functions.
+- [ ] Add create/open conversation, send message, mark notification read, inbox, thread, and notification screens.
+- [ ] Add conversation entry points to job proposal review and gig order pages.
+- [ ] Verify every test, TypeScript, Next.js production build, and OpenNext/Cloudflare build in GitHub Actions.
+- [ ] Apply migration 005 to the dedicated LANCERIVO Supabase project and test a two-account proposal conversation and order conversation, sender-only messaging, non-member denial, and recipient-only notification isolation.
+
+## Task 6: Admin moderation and release hardening
+
+**Files:** `private.admin_members` bootstrap role table and verifier; moderation report schema and RLS migration; append-only audit table and triggers; admin server actions and protected admin routes; report entry forms for jobs/gigs/profiles; moderation tests and operational docs.
+
+**Interfaces and behavior:**
+- Admin role records are provisioned only by a trusted database owner; no client signup, profile metadata, or public action can grant the role.
+- Admin authorization uses a server-verified identity and a private database-owned role lookup; failures deny access.
+- Members can submit reports on jobs, gigs, or profiles and can read only their own reports.
+- Admins can review/resolve reports and pause/close abusive listings through authorized server actions.
+- Every consequential moderation action appends an immutable audit record with actor, target, action, and timestamp.
+- Audit and report data is not publicly readable; non-admin member queries cannot enumerate other users' reports or audit history.
+
+**Steps:**
+- [ ] Write tests for fail-closed admin verification, report ownership, moderator decisions, and append-only audit behavior.
+- [ ] Add private admin role/bootstrap schema and an admin verification helper.
+- [ ] Add report submission and admin review flows with database-enforced RLS.
+- [ ] Add audit triggers and moderation action history.
+- [ ] Verify all tests, TypeScript, Next.js production build, and OpenNext/Cloudflare build in GitHub Actions.
+- [ ] After a dedicated Supabase project exists, provision the initial trusted admin manually and verify an ordinary user cannot gain or emulate admin access.
 
 ## Unresolved release decisions
 
