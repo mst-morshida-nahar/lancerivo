@@ -153,11 +153,31 @@
 - [x] GitHub Actions run 49718398165 passed: 53 tests, 0 failed; TypeScript, Next.js production build, and OpenNext/Cloudflare build all passed.
 - [ ] Apply migrations 001–006 to a dedicated Supabase project. Provision the first trusted admin manually, then verify admin denial for normal users, report privacy, target hiding, append-only audit, and owner re-publication denial using two or more real accounts.
 
+## Task 7: Release readiness and migration security regression suite
+
+**Files:** `src/lib/marketplace/release-readiness.test.mjs`, `README.md`, and this implementation plan.
+
+**Verification behavior:**
+- Confirm all six versioned SQL migrations exist in strictly increasing, unique timestamp order.
+- Inspect all tables created across the migrations and fail if any table is missing `ENABLE ROW LEVEL SECURITY`.
+- Inspect every `SECURITY DEFINER` function and fail if it lacks `SET search_path = ''` or an explicit revoke of default execution from `PUBLIC`, `anon`, and `authenticated`.
+- Restrict public-schema `SECURITY DEFINER` functions to the reviewed admin RPCs: `public.is_current_admin` and `public.review_moderation_report`.
+- Fail on odd SQL dollar-quote delimiters.
+- Keep README and plan deployment/test references aligned with the verified application baseline.
+
+**Steps:**
+- [x] Add release-readiness tests for migration order, RLS coverage, privileged function hardening, SQL delimiter balance, and deployment documentation.
+- [x] Observe the expected RED result: 63 passed, 1 failed because README did not identify the verified application baseline commit.
+- [x] Update README and this plan with the 64-test suite target, verified baseline SHA, and current Vercel Preview reference.
+- [ ] Run GitHub Actions and verify all 64 tests, TypeScript, Next.js build, and OpenNext/Cloudflare build.
+- [ ] Apply migrations 001–006 to a dedicated LANCERIVO Supabase project and run live two-user RLS and transactional workflow tests.
+
 ## Current deployment
 
 - Vercel Project: lancerivo, connected to mst-morshida-nahar/lancerivo.
-- Latest verified Preview: https://lancerivo-gxf1fncyl-tasnimamin38-4884s-projects.vercel.app
+- Latest verified Preview (application baseline `f18e829`): https://lancerivo-qw6uubm1b-tasnimamin38-4884s-projects.vercel.app
 - Stable branch alias: https://lancerivo-git-feat-v1-foundation-tasnimamin38-4884s-projects.vercel.app
+- Release-readiness suite expects 64 tests, including migration RLS and privileged-function checks.
 - This is a Preview deployment, not a Production custom-domain launch.
 
 ## Unresolved release decisions

@@ -111,6 +111,6 @@ test('README and implementation plan point to the latest verified preview and bu
   for (const [name, content] of [['README', readme], ['implementation plan', plan]]) {
     assert.ok(content.includes(latestPreview), name + ' must use the stable branch preview alias');
     assert.ok(content.includes(latestVerifiedSha), name + ' must identify the verified source commit');
-    assert.match(content, /59\s+tests\s+passed|59 tests,?\s+0 failed/i, name + ' must state the latest verified test count');
+    assert.match(content, /64\s+tests\s+passed|64 tests,?\s+0 failed/i, name + ' must state the latest verified test count');
   }
 });
