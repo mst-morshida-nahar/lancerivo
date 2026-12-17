@@ -169,14 +169,14 @@
 - [x] Add release-readiness tests for migration order, RLS coverage, privileged function hardening, SQL delimiter balance, and deployment documentation.
 - [x] Observe the expected RED result: 63 passed, 1 failed because README did not identify the verified application baseline commit.
 - [x] Update README and this plan with the 64-test suite target, verified baseline SHA, and current Vercel Preview reference.
-- [ ] Run GitHub Actions and verify all 64 tests, TypeScript, Next.js build, and OpenNext/Cloudflare build.
+- [x] GitHub Actions run [49946221063](https://github.com/mst-morshida-nahar/lancerivo/actions/runs/49946221063) passed: 64 tests, 0 failed; TypeScript, Next.js production build, and OpenNext/Cloudflare build all passed on commit `447775d53eeee1ff3b0483f3777dfb766cd31239`.
 - [ ] Apply migrations 001–006 to a dedicated LANCERIVO Supabase project and run live two-user RLS and transactional workflow tests.
 
 ## Current deployment
 
 - Vercel Project: lancerivo, connected to mst-morshida-nahar/lancerivo.
 - Verified application baseline commit: `f18e829d500a011f3e273087e3655e337617d619`.
-- Latest verified Preview (application baseline `f18e829`): https://lancerivo-qw6uubm1b-tasnimamin38-4884s-projects.vercel.app
+- Latest verified Preview (application baseline `f18e829`): https://lancerivo-35qyv1flw-tasnimamin38-4884s-projects.vercel.app
 - Stable branch alias: https://lancerivo-git-feat-v1-foundation-tasnimamin38-4884s-projects.vercel.app
 - Release-readiness suite expects 64 tests, including migration RLS and privileged-function checks.
 - This is a Preview deployment, not a Production custom-domain launch.

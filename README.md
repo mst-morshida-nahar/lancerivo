@@ -34,13 +34,13 @@ The application code and migrations are in place, but live account registration,
 
 The latest verified Vercel Preview deployment (application baseline `f18e829`) is available at:
 
-- https://lancerivo-qw6uubm1b-tasnimamin38-4884s-projects.vercel.app
+- https://lancerivo-35qyv1flw-tasnimamin38-4884s-projects.vercel.app
 
 Stable branch preview alias:
 
 - https://lancerivo-git-feat-v1-foundation-tasnimamin38-4884s-projects.vercel.app
 
-Latest verified baseline CI: https://github.com/mst-morshida-nahar/lancerivo/actions/runs/49719101916. New commits on `feat/v1-foundation` automatically produce Vercel Preview deployments. This preview does not mean Supabase is connected, and it is not the Production deployment.
+Latest verified baseline CI: https://github.com/mst-morshida-nahar/lancerivo/actions/runs/49946221063. New commits on `feat/v1-foundation` automatically produce Vercel Preview deployments. This preview does not mean Supabase is connected, and it is not the Production deployment.
 
 ## Local development
 
