@@ -175,6 +175,7 @@
 ## Current deployment
 
 - Vercel Project: lancerivo, connected to mst-morshida-nahar/lancerivo.
+- Verified application baseline commit: `f18e829d500a011f3e273087e3655e337617d619`.
 - Latest verified Preview (application baseline `f18e829`): https://lancerivo-qw6uubm1b-tasnimamin38-4884s-projects.vercel.app
 - Stable branch alias: https://lancerivo-git-feat-v1-foundation-tasnimamin38-4884s-projects.vercel.app
 - Release-readiness suite expects 64 tests, including migration RLS and privileged-function checks.
