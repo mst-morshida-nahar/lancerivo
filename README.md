@@ -2,36 +2,53 @@
 
 **Your talent. Global opportunities.**
 
-LANCERIVO is an international jobs + gigs marketplace. Clients can publish project briefs and discover fixed-price services; freelancers can apply to projects and package repeatable services.
+LANCERIVO is an international jobs + gigs marketplace. Clients can publish project briefs, submit order requests for fixed-price services, and discover independent talent. Freelancers can apply to projects and package repeatable services into Basic, Standard, and Premium offers.
 
 ## Current development status
 
-The first foundation slice provides:
+The current development branch provides:
 
-- A responsive, English-first public marketplace website.
-- Search navigation for `/jobs` and `/gigs`.
-- Honest empty states: no fabricated job posts, gig listings, ratings, or user totals.
-- Cloudflare Workers deployment configuration through the OpenNext adapter.
-- Supabase browser/server client helpers and a first public-profile migration with Row-Level Security.
-- GitHub Actions checks for unit tests, TypeScript, Next.js build, and Cloudflare build output.
+- Responsive English-first marketplace pages, Jobs and Gigs discovery, and search.
+- Client, Freelancer, and dual-role signup/sign-in screens, email confirmation callback, member dashboard, and profile editing.
+- Job posting, editing, public discovery, freelancer proposals, client review, shortlist, acceptance, and job close/reopen.
+- Freelancer service publishing and management with Basic, Standard, and Premium packages.
+- Buyer/seller order requests, immutable package snapshots, order state changes, delivery history, revision requests, and completion.
+- Private two-party proposal/order conversations, append-only messages, and recipient-only in-app notifications.
+- Member reports for Jobs, Gigs, and profiles.
+- Trusted admin moderation workspace, report review, target hiding, and immutable moderation audit history. Members cannot republish jobs, gigs, or public profiles hidden by admin moderation.
+- PostgreSQL Row-Level Security, database constraints, and private trigger functions across the marketplace domains.
+- GitHub Actions verification: 64 tests passing, TypeScript clean, Next.js production build passing, and Cloudflare OpenNext build passing.
+- Migration release-readiness tests verify all 14 application tables enable RLS, privileged functions pin an empty `search_path` and revoke default execution, SQL bodies are balanced, and migration files are ordered.
+- Latest verified application baseline commit: `f18e829d500a011f3e273087e3655e337617d619`.
+- GitHub-connected Vercel preview deployments for this branch.
 
-User authentication flows, live listings, proposals, orders, messaging, moderation, and admin tools are not implemented yet.
+The application code and migrations are in place, but live account registration, marketplace persistence, cross-account RLS isolation, and moderation workflows are **not active yet**. A dedicated LANCERIVO Supabase project still needs to be created and connected. Migrations have not been applied to a live database, and no administrator has been provisioned. No other project is being reused.
 
 ## Stack
 
 - Next.js App Router + React + TypeScript
-- Cloudflare Workers + OpenNext adapter
+- Vercel Git-connected preview deployments
+- Cloudflare Workers + OpenNext adapter (alternative hosting path; middleware compatibility must be tested)
 - Supabase Auth + PostgreSQL + Row-Level Security
 - Node.js 22
 
-Cloudflare currently recommends vinext for new Next.js Workers apps, but its own documentation marks vinext as beta. This project starts with the OpenNext adapter to prioritize the established Next.js deployment path while compatibility is evaluated.
+The latest verified Vercel Preview deployment (application baseline `f18e829`) is available at:
+
+- https://lancerivo-35qyv1flw-tasnimamin38-4884s-projects.vercel.app
+
+Stable branch preview alias:
+
+- https://lancerivo-git-feat-v1-foundation-tasnimamin38-4884s-projects.vercel.app
+
+Latest verified baseline CI: https://github.com/mst-morshida-nahar/lancerivo/actions/runs/49946221063. New commits on `feat/v1-foundation` automatically produce Vercel Preview deployments. This preview does not mean Supabase is connected, and it is not the Production deployment.
 
 ## Local development
 
 1. Install Node.js 22 and npm.
 2. Copy `.env.example` to `.env.local`.
-3. Add the Supabase project URL and publishable key when a Supabase project is ready.
-4. Install and run:
+3. Add a dedicated LANCERIVO Supabase project URL and publishable key.
+4. Set `NEXT_PUBLIC_APP_URL` to the deployed origin before enabling email confirmation.
+5. Install and run:
 
 ```bash
 npm install
@@ -51,20 +68,46 @@ npm run cf:build
 
 ## Supabase setup
 
-Apply the SQL migration in `supabase/migrations/202612160001_profiles.sql` to a new Supabase project. The migration creates public member profiles, a signup trigger, and Row-Level Security policies. Do not add a service-role key to browser-exposed environment variables.
+Apply migrations in timestamp order:
 
-## Cloudflare preview and deployment
+1. `supabase/migrations/202612160001_profiles.sql`
+2. `supabase/migrations/202612160002_profile_details.sql`
+3. `supabase/migrations/202612160003_jobs_proposals.sql`
+4. `supabase/migrations/202612160004_gigs_orders.sql`
+5. `supabase/migrations/202612160005_messaging_notifications.sql`
+6. `supabase/migrations/202612160006_admin_moderation.sql`
 
-```bash
-npm run preview
-npm run deploy
+Do not place a Supabase service-role key in browser-exposed environment variables. Each transactional table uses Row-Level Security. Live two-account RLS verification remains a launch gate.
+
+### Provisioning the first trusted administrator
+
+Migration 006 intentionally creates no admin account automatically. After the LANCERIVO Supabase project exists, a database owner must provision the first admin from the Supabase SQL Editor using an exact account email:
+
+```sql
+insert into private.admin_members (user_id)
+select id
+from auth.users
+where lower(email) = lower('YOUR_ADMIN_EMAIL')
+on conflict (user_id) do update set is_active = true;
 ```
 
-These commands require an authenticated Cloudflare account. `npm run deploy` is intentionally not run as part of repository setup; production deployment requires a separately approved Cloudflare configuration and domain decision.
+Replace `YOUR_ADMIN_EMAIL` with the email of the account that should receive trusted admin access. Run this only as the database owner. No signup form or editable profile field can grant this role.
 
-## Product boundaries for v1
+To revoke access, run:
+
+```sql
+update private.admin_members
+set is_active = false
+where user_id = (
+  select id from auth.users
+  where lower(email) = lower('YOUR_ADMIN_EMAIL')
+);
+```
+
+## Product and release boundaries
 
 - Jobs + Gigs hybrid marketplace.
 - One account can act as a client, freelancer, or both.
-- Payment processing, escrow, and commission collection are deferred to a later security/compliance phase.
-- No fake marketplace inventory or fabricated social proof is permitted.
+- Payment processing, escrow, wallet, withdrawals, payout, tax collection, and commission collection are excluded from v1.
+- No fake marketplace inventory, fabricated social proof, or automatic admin privileges.
+- No paid resources or production deployment without explicit approval.
